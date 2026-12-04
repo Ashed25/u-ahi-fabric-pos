@@ -4,7 +4,7 @@ import { markRemnant, receivePieces, receiveRoll } from './stock'
 
 const YD = 360
 
-/** Demo catalogue for trying the app. Everything is flagged demo:true so it can be removed in one tap. */
+/** Sample catalogue the e2e tests start from. Loaded only on the dev server (main.tsx), never in the shop build. */
 const CATS = ['အင်္ကျီ', 'ထဘီ / ပုဆိုး', 'ပိတ်စ', 'အထွေထွေ']
 
 type Demo = { cat: number; color: string; p: Partial<Product>; variants?: { size?: string; colour?: string; priceKs?: number }[]; supplierCode?: string; rolls?: { tenths: number; remnantPct?: number }[] }
@@ -38,16 +38,11 @@ async function swatch(color: string, text: string): Promise<Blob | undefined> {
   return new Promise((r) => c.toBlob((b) => r(b ?? undefined), 'image/jpeg', 0.8))
 }
 
-export async function hasDemo() {
-  return (await db.products.filter((p) => !!p.demo).count()) > 0
-}
-
 export async function loadDemo() {
-  if (await hasDemo()) return
   const catIds: number[] = []
   for (const [i, nameMy] of CATS.entries()) {
     const existing = await db.categories.filter((c) => c.nameMy === nameMy).first()
-    catIds.push(existing?.id ?? ((await db.categories.add({ nameMy, nameEn: '', sort: 100 + i, demo: true })) as number))
+    catIds.push(existing?.id ?? ((await db.categories.add({ nameMy, nameEn: '', sort: 100 + i })) as number))
   }
   for (const it of ITEMS) {
     const p = {
@@ -58,7 +53,6 @@ export async function loadDemo() {
       categoryId: catIds[it.cat],
       photo: await swatch(it.color, it.p.nameMy!),
       quickCuts: it.p.kind === 'length' ? DEFAULT_QUICK_CUTS : undefined,
-      demo: true,
     } as Product
     const id = await saveProduct(p, (it.variants ?? []).map((v) => ({ ...v, productId: 0, qty: 0 })))
     if (it.supplierCode) {
@@ -72,19 +66,4 @@ export async function loadDemo() {
       if (r.remnantPct) await markRemnant(rollId, { pct: r.remnantPct })
     }
   }
-}
-
-/** Removes demo products, their variants and barcodes, and demo categories left empty. */
-export function removeDemo() {
-  return db.transaction('rw', [db.products, db.variants, db.barcodes, db.categories, db.rolls, db.stockMoves], async () => {
-    const ids = (await db.products.filter((p) => !!p.demo).toArray()).map((p) => p.id!)
-    await db.rolls.where('productId').anyOf(ids).delete()
-    await db.stockMoves.where('productId').anyOf(ids).delete()
-    await db.barcodes.where('productId').anyOf(ids).delete()
-    await db.variants.where('productId').anyOf(ids).delete()
-    await db.products.bulkDelete(ids)
-    for (const c of await db.categories.filter((c) => !!c.demo).toArray()) {
-      if ((await db.products.where('categoryId').equals(c.id!).count()) === 0) await db.categories.delete(c.id!)
-    }
-  })
 }

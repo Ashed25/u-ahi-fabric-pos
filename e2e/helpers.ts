@@ -21,7 +21,7 @@ export async function pin(page: Page, digits: string) {
   for (const d of digits) await page.getByRole('button', { name: d, exact: true }).click()
 }
 
-/** Fresh app: create the owner on the first-start screen (logged in as owner), optionally load the demo. */
+/** Fresh app: create the owner on the first-start screen (logged in as owner), optionally seed the sample products (dev server only). */
 export async function start(page: Page, { demo = true } = {}) {
   await page.goto('./') // relative, so BASE_URL can include the GitHub Pages folder
   await page.getByLabel('အမည်').fill('ဦးအဟိ')
@@ -33,7 +33,6 @@ export async function start(page: Page, { demo = true } = {}) {
   await expect(page.getByTestId('scan-area')).toBeVisible()
   if (demo) {
     await nav(page, '#/menu')
-    await page.getByRole('button', { name: 'နမူနာ ပစ္စည်း ထည့်ရန်' }).click()
-    await expect(page.getByRole('button', { name: 'နမူနာ ပစ္စည်း ဖျက်ရန်' })).toBeEnabled() // enabled = all demo items written
+    await page.evaluate(() => (window as unknown as { __loadDemo(): Promise<void> }).__loadDemo())
   }
 }

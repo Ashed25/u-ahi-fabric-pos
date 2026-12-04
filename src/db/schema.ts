@@ -26,7 +26,6 @@ export interface Category {
   nameMy: string
   nameEn: string
   sort: number
-  demo?: boolean
 }
 
 export interface Product {
@@ -47,7 +46,6 @@ export interface Product {
   wholesalePriceKs?: number // per piece, or per pricing unit for fabric
   wholesaleMin?: number // pieces (all sizes/colours together), or pricing units for fabric
   tagged?: boolean // tagging day: label is on the item
-  demo?: boolean // demo data, removable in one tap
   updatedAt: number
 }
 

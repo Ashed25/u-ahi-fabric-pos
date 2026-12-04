@@ -26,7 +26,6 @@ Point of sale for a Myanmar clothing & fabric shop. It runs on an Android tablet
 2. **Menu → 👥 Users:** add each person with their own PIN. Use **Seller** for the parents.
 3. **Menu → ⚙️ Settings:** shop address and phone, payment methods, rounding (default nearest 50 Ks for fabric lines), receipt (on by default), CT (off by default).
 4. Add products (below), print labels, do an opening stock count (**Menu → 📦 Stock → 📋 Stock count**).
-5. To try everything first, use **Menu → Load demo products** (owner). **Remove demo products** removes them again; demo sales stay in history.
 
 ## Install on the tablet
 
@@ -93,7 +92,7 @@ The app is static files: no server is needed.
 npm install
 npm run dev          # http://localhost:5173
 npm test             # unit tests: units, pricing, rounding, tax, stock, returns, reports, users, sync
-npm run e2e          # browser tests on a 10" tablet viewport (signs in, loads the demo)
+npm run e2e          # browser tests on a 10" tablet viewport (signs in, seeds sample products on the dev server)
 BASE_URL=https://ashed25.github.io/u-ahi-fabric-pos/ npx playwright test   # the same against the live site
 GUIDE_SHOTS=1 npx playwright test guide-shots                                # refresh the guide pictures
 ```

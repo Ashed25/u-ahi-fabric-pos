@@ -1,7 +1,4 @@
-import { useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
-import { hasDemo, loadDemo, removeDemo } from '../db/demo'
 import { setSetting } from '../db/settings'
 import { useSettings } from '../db/useSettings'
 import { Btn, Screen } from '../ui/kit'
@@ -36,17 +33,7 @@ export function Home() {
   const { t } = useTranslation()
   const settings = useSettings()
   const { user, lock } = useSession()
-  const hasDemoData = useLiveQuery(hasDemo, [])
-  const [busy, setBusy] = useState(false)
-  if (!settings || hasDemoData === undefined) return null
-  const run = (fn: () => Promise<unknown>) => async () => {
-    setBusy(true)
-    try {
-      await fn()
-    } finally {
-      setBusy(false)
-    }
-  }
+  if (!settings) return null
   return (
     <Screen
       title={`${t('sell.menu')} — ${user?.name ?? ''}`}
@@ -99,20 +86,6 @@ export function Home() {
           </button>
         ))}
       </div>
-      {atLeast(user, 'owner') && (
-      <div className="mx-auto mt-6 max-w-4xl rounded-xl border border-dashed border-amber-400 bg-amber-50 p-4">
-        <p className="mb-3 text-base">{t(hasDemoData ? 'demo.loadedHint' : 'demo.hint')}</p>
-        {hasDemoData ? (
-          <Btn variant="danger" disabled={busy} onClick={run(removeDemo)}>
-            {t('demo.remove')}
-          </Btn>
-        ) : (
-          <Btn disabled={busy} onClick={run(loadDemo)}>
-            {t('demo.load')}
-          </Btn>
-        )}
-      </div>
-      )}
     </Screen>
   )
 }
