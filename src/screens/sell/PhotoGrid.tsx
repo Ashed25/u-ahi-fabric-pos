@@ -11,7 +11,8 @@ import { useScanner } from '../../ui/useScanner'
 
 /**
  * For items whose label is missing: pick by picture, by category, or type a name.
- * With onCode, typed barcode digits and the camera reader work like a scan (no scanner needed).
+ * With onCode, typed barcode digits, the camera reader and the scanner work like a scan.
+ * docked: a panel beside the cart that stays open after a pick, instead of a full-screen page.
  */
 export function PhotoGrid({
   settings,
@@ -19,12 +20,16 @@ export function PhotoGrid({
   onPick,
   onClose,
   onCode,
+  docked,
+  className = '',
 }: {
   settings: Settings
   title: string
   onPick: (p: Product) => void
   onClose: () => void
   onCode?: (code: string) => void
+  docked?: boolean
+  className?: string
 }) {
   const { t, i18n } = useTranslation()
   const [cat, setCat] = useState<number>()
@@ -32,7 +37,7 @@ export function PhotoGrid({
   const [camera, setCamera] = useState(false)
   const categories = useLiveQuery(() => db.categories.orderBy('sort').toArray(), [])
   const products = useLiveQuery(() => db.products.filter((p) => p.active).toArray(), [])
-  useScanner(null)
+  useScanner(onCode ?? null)
   if (!categories || !products) return null
   const needle = q.trim().toLowerCase()
   const isCode = /^\d{4,}$/.test(needle)
@@ -40,47 +45,62 @@ export function PhotoGrid({
     .filter((p) => cat === undefined || p.categoryId === cat)
     .filter((p) => !needle || isCode || p.nameMy.includes(needle) || p.nameEn.toLowerCase().includes(needle))
     .sort((a, b) => a.nameMy.localeCompare(b.nameMy))
+  // Docked beside the cart: compact, so more products fit and the header stays on one line.
+  const small = docked ? 'min-h-10 shrink-0 px-3 text-base' : ''
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col bg-white">
-      <header className="flex items-center gap-3 bg-blue-900 px-4 py-2 text-white">
-        <h2 className="flex-1 text-2xl font-bold">{title}</h2>
+    <div className={`${docked ? 'flex min-h-0 flex-col border-b border-slate-200 bg-white lg:border-b-0 lg:border-r' : 'fixed inset-0 z-30 flex flex-col bg-white'} ${className}`} data-testid="photo-grid">
+      <header className={`flex items-center text-white ${docked ? 'gap-2 bg-slate-700 px-3 py-1.5' : 'gap-3 bg-blue-900 px-4 py-2'}`}>
+        <h2 className={`min-w-0 flex-1 truncate font-bold ${docked ? 'text-lg' : 'text-2xl'}`}>{title}</h2>
         {onCode && cameraScanSupported() && (
-          <Btn variant="plain" onClick={() => setCamera(true)}>
-            📷 {t('camera.button')}
+          <Btn variant="plain" className={small} aria-label={t('camera.button')} onClick={() => setCamera(true)}>
+            📷{!docked && ` ${t('camera.button')}`}
           </Btn>
         )}
-        <Btn variant="plain" onClick={onClose}>
+        <Btn variant="plain" className={small} onClick={onClose}>
           ✕ {t('common.close')}
         </Btn>
       </header>
       <form
-        className="flex gap-2 px-3 pt-3"
+        className={`flex gap-2 ${docked ? 'px-2 pt-2' : 'px-3 pt-3'}`}
         onSubmit={(e) => {
           e.preventDefault()
-          if (onCode && isCode) onCode(needle)
+          if (onCode && isCode) {
+            onCode(needle)
+            setQ('') // ready for the next code
+          }
         }}
       >
-        <input className={inputCls} placeholder={t(onCode ? 'grid.searchOrCode' : 'grid.search')} value={q} onChange={(e) => setQ(e.target.value)} />
-        {onCode && isCode && <Btn type="submit">{t('grid.useCode')}</Btn>}
+        <input className={docked ? `${inputCls} py-1.5! text-base!` : inputCls} placeholder={t(onCode ? 'grid.searchOrCode' : 'grid.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+        {onCode && isCode && (
+          <Btn type="submit" className={small}>
+            {t('grid.useCode')}
+          </Btn>
+        )}
       </form>
       {camera && onCode && <CameraScan onClose={() => setCamera(false)} onCode={onCode} />}
-      <div className="flex flex-wrap gap-2 p-3">
-        <Btn variant={cat === undefined ? 'primary' : 'plain'} onClick={() => setCat(undefined)}>
+      <div className={docked ? 'flex gap-1.5 overflow-x-auto p-2' : 'flex flex-wrap gap-2 p-3'}>
+        <Btn variant={cat === undefined ? 'primary' : 'plain'} className={small} onClick={() => setCat(undefined)}>
           {t('common.all')}
         </Btn>
         {categories.map((c) => (
-          <Btn key={c.id} variant={cat === c.id ? 'primary' : 'plain'} onClick={() => setCat(c.id)}>
+          <Btn key={c.id} variant={cat === c.id ? 'primary' : 'plain'} className={small} onClick={() => setCat(c.id)}>
             {c.nameMy}
           </Btn>
         ))}
       </div>
-      <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-auto p-3 md:grid-cols-4 lg:grid-cols-5">
+      <div
+        className={`grid flex-1 auto-rows-min overflow-auto ${docked ? 'grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2 p-2 pt-0' : 'grid-cols-2 gap-3 p-3 md:grid-cols-4 lg:grid-cols-5'}`}
+      >
         {shown.map((p) => (
-          <button key={p.id} className="flex flex-col overflow-hidden rounded-2xl border-2 border-slate-200 text-left active:bg-slate-100" onClick={() => onPick(p)}>
+          <button
+            key={p.id}
+            className={`flex flex-col overflow-hidden border-2 border-slate-200 text-left active:bg-slate-100 ${docked ? 'rounded-xl' : 'rounded-2xl'}`}
+            onClick={() => onPick(p)}
+          >
             <Photo blob={p.photo} className="aspect-square w-full" />
-            <span className="px-2 pt-1 text-xl font-bold leading-snug">{p.nameMy}</span>
-            <span className="px-2 pb-2 text-lg text-slate-700">{priceText(t, p, settings.units, i18n.language)}</span>
+            <span className={`px-2 pt-1 font-bold leading-snug ${docked ? 'text-base' : 'text-xl'}`}>{p.nameMy}</span>
+            <span className={`px-2 pb-2 text-slate-700 ${docked ? 'text-sm' : 'text-lg'}`}>{priceText(t, p, settings.units, i18n.language)}</span>
           </button>
         ))}
       </div>

@@ -2,6 +2,15 @@
 @import '@fontsource/noto-sans-myanmar/400.css';
 @import '@fontsource/noto-sans-myanmar/700.css';
 
+/* Sell screen totals as a tall right-hand column: big screens, while choosing by photo is closed (it moves the totals under the cart). */
+@custom-variant side {
+  @media (width >= 64rem) {
+    &:where([data-side] *) {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --font-sans: 'Noto Sans Myanmar', system-ui, sans-serif;
 }

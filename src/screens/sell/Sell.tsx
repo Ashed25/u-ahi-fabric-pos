@@ -111,6 +111,8 @@ function SellScreen({ settings }: { settings: Settings }) {
     setUnknown(code)
   }
   useScanner(paying ? null : onScan)
+  // Choosing by photo sits beside the cart and stays open, so each pick is seen landing in the cart.
+  const docked = grid?.kind === 'sell'
 
   async function linkUnknown(p: Product, v?: Variant) {
     const code = grid?.kind === 'assign' ? grid.code : variantFor?.assignCode
@@ -251,7 +253,17 @@ function SellScreen({ settings }: { settings: Settings }) {
         </Modal>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto] bg-slate-50 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1">
+      <div
+        className={`grid min-h-0 flex-1 bg-slate-50 ${
+          docked
+            ? 'grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,3fr)_minmax(0,2fr)_auto] lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[minmax(0,1fr)_auto]'
+            : 'grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto] lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1'
+        }`}
+        data-side={docked ? undefined : ''}
+      >
+        {docked && (
+          <PhotoGrid docked className="lg:row-span-2" settings={settings} title={t('sell.byPhoto')} onClose={() => setGrid(undefined)} onPick={(p) => addProduct(p)} onCode={onScan} />
+        )}
         <section className="flex min-h-0 flex-col">
           <div
             className={`m-3 rounded-xl border border-dashed p-2.5 text-center text-lg font-bold lg:text-xl ${flash ? (flash.ok ? 'border-green-300 bg-green-50 text-green-800' : 'border-red-300 bg-red-50 text-red-800') : 'border-slate-300 bg-white text-slate-500'}`}
@@ -286,11 +298,11 @@ function SellScreen({ settings }: { settings: Settings }) {
           </ul>
         </section>
 
-        <aside className="flex flex-col gap-2 border-t border-slate-200 bg-white p-3 lg:gap-3 lg:border-l lg:border-t-0">
-          <div className="rounded-xl bg-slate-900 px-4 py-2 text-right text-white lg:py-3">
-            <div className="flex items-baseline justify-end gap-3 lg:block">
+        <aside className="flex flex-col gap-2 border-t border-slate-200 bg-white p-3 side:gap-3 side:border-l side:border-t-0">
+          <div className="rounded-xl bg-slate-900 px-4 py-2 text-right text-white side:py-3">
+            <div className="flex items-baseline justify-end gap-3 side:block">
               <span className="text-base text-slate-300">{t('pay.total')}</span>
-              <div className="text-4xl font-bold tabular-nums lg:text-5xl" data-testid="total">
+              <div className="text-4xl font-bold tabular-nums side:text-5xl" data-testid="total">
                 {formatKs(totals.totalKs)}
               </div>
             </div>
@@ -302,19 +314,21 @@ function SellScreen({ settings }: { settings: Settings }) {
             )}
             {totals.ctKs > 0 && <div className="text-sm text-slate-300">{t('receipt.ct')} {formatKs(totals.ctKs)}</div>}
           </div>
-          <Btn variant="ok" className="min-h-14 text-2xl lg:min-h-20 lg:text-3xl" disabled={!lines.length} onClick={() => setPaying(true)}>
+          <Btn variant="ok" className="min-h-14 text-2xl side:min-h-20 side:text-3xl" disabled={!lines.length} onClick={() => setPaying(true)}>
             {t('sell.pay')}
           </Btn>
-          <div className="flex gap-2 lg:flex-col lg:gap-3">
-            <Btn variant="danger" className="min-w-0 flex-1 px-2 text-base lg:min-h-14 lg:flex-none lg:text-lg" disabled={!lines.length} onClick={() => setLines(removeLast(lines))}>
+          <div className="flex gap-2 side:flex-col side:gap-3">
+            <Btn variant="danger" className="min-w-0 flex-1 px-2 text-base side:min-h-14 side:flex-none side:text-lg" disabled={!lines.length} onClick={() => setLines(removeLast(lines))}>
               {t('sell.removeLast')}
             </Btn>
-            <Btn variant="plain" className="min-w-0 flex-1 px-2 text-base lg:min-h-14 lg:flex-none lg:text-lg" onClick={() => setGrid({ kind: 'sell' })}>
-              📷 {t('sell.byPhoto')}
-            </Btn>
+            {!docked && (
+              <Btn variant="plain" className="min-w-0 flex-1 px-2 text-base side:min-h-14 side:flex-none side:text-lg" onClick={() => setGrid({ kind: 'sell' })}>
+                📷 {t('sell.byPhoto')}
+              </Btn>
+            )}
             {atLeast(user, 'manager') && lines.length > 0 && (
-              <Btn variant="plain" className="shrink-0 px-3 text-base lg:text-lg" aria-label={t('discount.button')} onClick={() => setDiscountOpen(true)}>
-                %<span className="hidden lg:inline"> {t('discount.button')}</span>
+              <Btn variant="plain" className="shrink-0 px-3 text-base side:text-lg" aria-label={t('discount.button')} onClick={() => setDiscountOpen(true)}>
+                %<span className="hidden side:inline"> {t('discount.button')}</span>
               </Btn>
             )}
           </div>
@@ -342,14 +356,8 @@ function SellScreen({ settings }: { settings: Settings }) {
         />
       )}
 
-      {grid && (
-        <PhotoGrid
-          settings={settings}
-          title={grid.kind === 'sell' ? t('sell.byPhoto') : t('sell.pickToLink', { code: grid.code })}
-          onClose={() => setGrid(undefined)}
-          onPick={(p) => (grid.kind === 'assign' ? linkUnknown(p) : (setGrid(undefined), addProduct(p)))}
-          onCode={grid.kind === 'sell' ? (code) => (setGrid(undefined), onScan(code)) : undefined}
-        />
+      {grid?.kind === 'assign' && (
+        <PhotoGrid settings={settings} title={t('sell.pickToLink', { code: grid.code })} onClose={() => setGrid(undefined)} onPick={(p) => linkUnknown(p)} />
       )}
 
       {variantFor && (

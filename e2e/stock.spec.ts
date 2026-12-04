@@ -106,8 +106,8 @@ test('sell without a scanner: type a barcode or a name in "choose by photo"', as
   await page.getByPlaceholder('အမည် (သို့) ဘားကုဒ် နံပါတ် ရိုက်ပါ').fill('2000000000015')
   await page.getByRole('button', { name: 'ရှာရန်' }).click()
   await expect(page.getByTestId('cart')).toContainText('ရှပ်အင်္ကျီ အဖြူ')
+  await expect(page.getByTestId('photo-grid')).toBeVisible() // stays open beside the cart
 
-  await page.getByRole('button', { name: /ဓာတ်ပုံဖြင့် ရွေးရန်/ }).click()
   await page.getByPlaceholder('အမည် (သို့) ဘားကုဒ် နံပါတ် ရိုက်ပါ').fill('ပုဆိုး')
   await page.getByRole('button', { name: /ပုဆိုး ကွက်/ }).click()
   await expect(page.getByTestId('total')).toHaveText('27,000')
