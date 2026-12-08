@@ -354,7 +354,7 @@ function Label({ item, shop, w, h }: { item: Item; shop: string; w: number; h: n
       <div style={{ fontSize: big ? '7pt' : '6pt' }} className="truncate">
         {shop}
       </div>
-      <div style={{ fontSize: big ? '10pt' : '8pt' }} className="truncate font-bold">
+      <div style={{ fontSize: big ? '10pt' : '8pt' }} className="line-clamp-2 shrink-0 font-bold">
         {item.name}
       </div>
       <div className="flex items-baseline justify-between gap-1">
