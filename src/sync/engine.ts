@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { db } from '../db/schema'
 import { getSetting, setSetting, SHARED_SETTINGS } from '../db/settings'
 import { audit } from '../db/audit'
+import { requireRole } from '../db/users'
 import { enqueue, queueAck, queueSize, queueSnapshot, whileApplying } from './queue'
 import { type CloudRow, fromCloud, fromId, isShared, SYNCED, toCloud, toId } from './rows'
 
@@ -93,6 +94,25 @@ export async function restoreFromCloud(api: CloudApi): Promise<number> {
   const { rows, after } = await fetchAll(api, 0)
   await apply(rows, after, true)
   return rows.length
+}
+
+/**
+ * Start fresh (after testing): erase every shop record on this device, held sales and sale/return numbers included.
+ * The cloud login, device letter, printers and language stay; barcode numbers keep counting, so a leftover test
+ * sticker never scans as a real product. Every erased row is queued first, so the next push
+ * deletes it in the cloud too.
+ */
+export async function eraseShopData() {
+  await requireRole('owner')
+  await queueEverything()
+  await db.transaction('rw', [...tables(), db.parked, db.outbox], async () => {
+    for (const t of SYNCED) {
+      if (t === 'settings') await db.settings.bulkDelete([...SHARED_SETTINGS, 'saleSeq', 'creditSeq'])
+      else await db.table(t).clear()
+    }
+    await db.parked.clear()
+    await db.outbox.clear()
+  })
 }
 
 /** Who is the shop tablet right now. */

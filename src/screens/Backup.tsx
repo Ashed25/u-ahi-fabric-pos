@@ -4,6 +4,10 @@ import { backupInfo, exportBackup, restoreBackup } from '../db/backup'
 import { download } from '../ui/download'
 import { Btn, Modal, Screen } from '../ui/kit'
 import { setSetting } from '../db/settings'
+import { useSettings } from '../db/useSettings'
+import { useSession } from '../session'
+import { eraseShopData } from '../sync/engine'
+import { syncNow } from '../sync/runner'
 
 export function Backup() {
   const { t } = useTranslation()
@@ -11,6 +15,9 @@ export function Backup() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string }>()
   const [pending, setPending] = useState<{ file: File; products: number; sales: number }>()
+  const [erasing, setErasing] = useState(false)
+  const settings = useSettings()
+  const { lock } = useSession()
 
   async function doExport() {
     setBusy(true)
@@ -59,6 +66,20 @@ export function Backup() {
     }
   }
 
+  async function doErase() {
+    setBusy(true)
+    try {
+      const safety = await exportBackup()
+      download(safety.blob, safety.filename.replace('backup', 'before-erase'))
+      await eraseShopData()
+      await syncNow() // erased rows are deleted in the cloud too; if offline, the next sync does it
+      lock() // no users left: the app opens the first-time owner setup
+    } catch (e) {
+      setMsg({ ok: false, text: String(e) })
+      setBusy(false)
+    }
+  }
+
   return (
     <Screen title={t('backup.title')}>
       <div className="mx-auto max-w-2xl space-y-4">
@@ -72,7 +93,27 @@ export function Backup() {
         </Btn>
         <p className="text-slate-600">{t('backup.laptopHint')}</p>
         {msg && <p className={`rounded-xl p-3 text-xl font-bold ${msg.ok ? 'bg-green-100' : 'bg-red-100'}`}>{msg.text}</p>}
+        {settings?.deviceRole !== 'viewer' && (
+          <Btn variant="danger" className="mt-8 w-full py-4" disabled={busy} onClick={() => setErasing(true)}>
+            🗑 {t('backup.erase')}
+          </Btn>
+        )}
       </div>
+      {erasing && (
+        <Modal onClose={() => setErasing(false)}>
+          <h2 className="mb-3 text-2xl font-bold text-red-800">{t('backup.eraseTitle')}</h2>
+          <p className="mb-2 text-xl">{t('backup.eraseBody')}</p>
+          <p className="mb-4 text-slate-600">{t('backup.eraseSafety')}</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Btn variant="plain" onClick={() => setErasing(false)}>
+              {t('common.cancel')}
+            </Btn>
+            <Btn variant="danger" disabled={busy} onClick={doErase}>
+              {t('backup.eraseNow')}
+            </Btn>
+          </div>
+        </Modal>
+      )}
       {pending && (
         <Modal onClose={() => setPending(undefined)}>
           <h2 className="mb-3 text-2xl font-bold text-red-800">{t('backup.confirmTitle')}</h2>

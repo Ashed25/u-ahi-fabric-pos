@@ -14,7 +14,7 @@ import { removeBarcode, saveProduct } from '../db/products'
 import { completeSale } from '../db/sales'
 import { db } from '../db/schema'
 import { getSetting, setSetting } from '../db/settings'
-import { becomePrimary, type CloudApi, pull, push, queueEverything, restoreFromCloud } from './engine'
+import { becomePrimary, type CloudApi, eraseShopData, pull, push, queueEverything, restoreFromCloud } from './engine'
 import { installSyncHooks, queueSize, setDeviceRole } from './queue'
 import type { CloudRow } from './rows'
 
@@ -123,6 +123,22 @@ describe('cloud sync', () => {
     await removeBarcode(b.code)
     await push(cloud.api)
     expect(cloud.rows.get(`barcodes|${b.code}`)).toMatchObject({ deleted: true, data: null })
+  })
+
+  it('erasing test data empties the tablet and the cloud, keeps the cloud login, restarts sale numbers', async () => {
+    const cloud = fakeCloud()
+    await setSetting('cloudEmail', 'shop@example.com')
+    await db.parked.add({ at: 1 } as never)
+    await shopTabletWithASale()
+    await push(cloud.api)
+
+    await eraseShopData()
+    await push(cloud.api)
+    for (const t of ['products', 'sales', 'users', 'parked'] as const) expect(await db.table(t).count()).toBe(0)
+    expect(await getSetting('saleSeq')).toBe(0)
+    expect(await getSetting('barcodeSeq')).toBe(1) // never reused
+    expect(await getSetting('cloudEmail')).toBe('shop@example.com')
+    expect([...cloud.rows.values()].filter((r) => r.tbl !== '_meta' && !r.deleted)).toEqual([])
   })
 
   it('a replacement tablet continues the numbers without gaps', async () => {
