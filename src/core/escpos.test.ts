@@ -29,5 +29,10 @@ it('TSPL label: header, inverted bitmap (0 = black), print', async () => {
   const at = 'CLS\r\nBITMAP 0,0,1,2,0,'.length
   expect([...b.subarray(at, at + 2)]).toEqual([0x7f, 0xff])
   expect(text.endsWith('\r\nPRINT 1,1\r\n')).toBe(true)
-  expect(new TextDecoder().decode(tsplSetup(40, 30))).toContain('SIZE 40 mm,30 mm\r\nGAP 2 mm,0 mm')
+  expect(new TextDecoder().decode(tsplSetup(40, 30))).toContain('SIZE 40 mm,30 mm\r\nGAP 2 mm,0 mm\r\nSPEED 2')
+})
+
+it('labels are paced to the paper: a 30 mm label at 2 in/s (32 mm incl. gap) waits ~0.8 s', async () => {
+  const { tsplLabelMs } = await import('./tspl')
+  expect(tsplLabelMs(30)).toBe(788)
 })

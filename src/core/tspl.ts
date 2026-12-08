@@ -7,8 +7,19 @@ const INVERT = true
 
 const ascii = (s: string) => new TextEncoder().encode(s)
 
-/** TSPL job setup, sent once before the labels: label size, gap, orientation. */
-export const tsplSetup = (wMm: number, hMm: number) => ascii(`SIZE ${wMm} mm,${hMm} mm\r\nGAP ${GAP_MM} mm,0 mm\r\nDIRECTION 1\r\nREFERENCE 0,0\r\n`)
+// calibration: print speed in inches/second, set by us so we know how long each label takes.
+// Labels still stop after ~25 in a row → lower to 1.5; printing pauses between labels and it's too slow → try 3.
+const SPEED_IPS = 2
+
+/** TSPL job setup, sent once before the labels: label size, gap, speed, orientation. */
+export const tsplSetup = (wMm: number, hMm: number) =>
+  ascii(`SIZE ${wMm} mm,${hMm} mm\r\nGAP ${GAP_MM} mm,0 mm\r\nSPEED ${SPEED_IPS}\r\nDIRECTION 1\r\nREFERENCE 0,0\r\n`)
+
+/**
+ * How long one label takes to come out, plus 25% spare. The printer's memory holds only ~20–30 label pictures:
+ * sending faster than it prints overflows it and it stops, so each label waits at least this long.
+ */
+export const tsplLabelMs = (hMm: number) => Math.ceil((((hMm + GAP_MM) / (SPEED_IPS * 25.4)) * 1000) * 1.25)
 
 /** One label: clear, the whole label as a 1-bit bitmap at 0,0, print it. */
 export function tsplLabel(rgba: Uint8ClampedArray, width: number, height: number): Uint8Array<ArrayBuffer> {

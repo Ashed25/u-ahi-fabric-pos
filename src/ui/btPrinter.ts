@@ -1,5 +1,5 @@
 import { escPosRaster } from '../core/escpos'
-import { tsplLabel, tsplSetup } from '../core/tspl'
+import { tsplLabel, tsplLabelMs, tsplSetup } from '../core/tspl'
 import type { Printer } from '../db/settings'
 import { labelCanvas, type LabelText } from './labelImage'
 import { receiptCanvas, type Row } from './receipt'
@@ -110,9 +110,13 @@ export async function printRows(p: Printer, rows: Row[]) {
 /** Prints labels one by one (TSPL); `progress` after each, and stops between labels once `stopped()` is true. */
 export async function printLabels(p: Printer, items: LabelText[], shop: string, wMm: number, hMm: number, progress: (done: number) => void, stopped: () => boolean) {
   await send(p, 'labelPrinter', tsplSetup(wMm, hMm))
+  const ms = tsplLabelMs(hMm)
   for (let i = 0; i < items.length && !stopped(); i++) {
+    const started = Date.now()
     const c = await labelCanvas(items[i], shop, wMm, hMm)
     await send(p, 'labelPrinter', tsplLabel(c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data, c.width, c.height))
     progress(i + 1)
+    // Don't get ahead of the paper: a full printer memory stops the printer (see tsplLabelMs).
+    await new Promise((r) => setTimeout(r, started + ms - Date.now()))
   }
 }
