@@ -64,19 +64,17 @@ test('sell from the open roll, a % remnant and a whole remnant; stock follows', 
   await expect(page.getByRole('button', { name: /ကုန်ပြီးသော လိပ်များ \(1\)/ })).toBeVisible()
 })
 
-test('receive pieces, adjust needs a reason, receive a roll, stock count', async ({ page }) => {
+test('receive pieces, change with an optional note, receive a roll, stock count', async ({ page }) => {
   await nav(page, '#/stock')
   await page.getByRole('button', { name: /ပုဆိုး ကွက်/ }).click()
-  await page.getByRole('button', { name: '+ ဝင်' }).click()
+  await page.getByRole('button', { name: '+ ပစ္စည်းဝင်' }).click()
   await page.getByLabel('ဘယ်နှစ်ထည် ဝင်သလဲ').fill('5')
   await page.getByRole('button', { name: 'သိမ်းရန်' }).click()
   await expect(page.getByText('15 ထည်')).toBeVisible()
 
-  await page.getByRole('button', { name: 'ပြင်ရန်' }).click()
+  await page.getByRole('button', { name: 'ပြင်', exact: true }).click()
   await page.getByLabel('အခု ဘယ်နှစ်ထည် ရှိသလဲ').fill('14')
-  await page.getByRole('button', { name: 'သိမ်းရန်' }).click()
-  await expect(page.getByText('ဘာကြောင့် ပြင်တာလဲ အကြောင်းရင်း ရေးပါ')).toBeVisible()
-  await page.getByLabel('အကြောင်းရင်း (မဖြစ်မနေ)').fill('damaged')
+  await page.getByLabel('မှတ်ချက် (မထည့်လည်းရ)').fill('damaged')
   await page.getByRole('button', { name: 'သိမ်းရန်' }).click()
   await expect(page.getByText('14 ထည်')).toBeVisible()
   await expect(page.getByText('damaged')).toBeVisible()

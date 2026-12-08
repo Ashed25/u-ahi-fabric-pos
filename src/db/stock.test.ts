@@ -23,12 +23,11 @@ describe('stock', () => {
     await expect(receivePieces(vid, -1)).rejects.toThrow()
   })
 
-  it('adjustments need a reason, record the difference, and finish/reopen rolls', async () => {
+  it('adjustments record the difference, and finish/reopen rolls', async () => {
     const r = await receiveRoll(1, 10 * YD)
-    await expect(setRollLength(r, 9 * YD, 'adjust', ' ')).rejects.toThrow(/reason/)
-    await setRollLength(r, 9 * YD, 'waste', 'cutting waste')
+    await setRollLength(r, 9 * YD, 'adjust', 'cutting waste')
     const moves = await db.stockMoves.where('rollId').equals(r).toArray()
-    expect(moves.at(-1)).toMatchObject({ reason: 'waste', deltaTenths: -YD, note: 'cutting waste' })
+    expect(moves.at(-1)).toMatchObject({ reason: 'adjust', deltaTenths: -YD, note: 'cutting waste' })
     await setRollLength(r, 0, 'count', '')
     expect((await db.rolls.get(r))!.status).toBe('finished')
     await setRollLength(r, 44, 'adjust', 'found more')

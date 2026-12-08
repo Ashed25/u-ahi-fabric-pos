@@ -28,14 +28,13 @@ export async function receivePieces(variantId: number, qty: number, userId = cur
   })
 }
 
-type AdjustReason = Extract<MoveReason, 'adjust' | 'waste' | 'count'>
+type AdjustReason = Extract<MoveReason, 'adjust' | 'count'>
 
-/** Set a roll to what was measured. A reason is always required. */
+/** Set a roll to what was measured. Only managers can, so the note is optional. */
 export async function setRollLength(rollId: number, tenths: number, reason: AdjustReason, note: string, userId = currentUserId()) {
   await requireRole('manager')
   return db.transaction('rw', [db.rolls, db.stockMoves, db.audit], async () => {
     if (!Number.isSafeInteger(tenths) || tenths < 0) throw new Error('Length must be 0 or more')
-    if (reason !== 'count' && !note.trim()) throw new Error('A reason is required')
     const r = await db.rolls.get(rollId)
     if (!r) throw new Error('Roll not found')
     const status = tenths === 0 ? 'finished' : r.status === 'finished' ? 'active' : r.status
@@ -45,12 +44,11 @@ export async function setRollLength(rollId: number, tenths: number, reason: Adju
   })
 }
 
-/** Set pieces to what was counted. A reason is always required. */
+/** Set pieces to what was counted. Only managers can, so the note is optional. */
 export async function setPieces(variantId: number, qty: number, reason: AdjustReason, note: string, userId = currentUserId()) {
   await requireRole('manager')
   return db.transaction('rw', [db.variants, db.stockMoves, db.audit], async () => {
     if (!Number.isSafeInteger(qty) || qty < 0) throw new Error('Quantity must be 0 or more')
-    if (reason !== 'count' && !note.trim()) throw new Error('A reason is required')
     const v = await db.variants.get(variantId)
     if (!v) throw new Error('Variant not found')
     await db.variants.update(variantId, { qty })

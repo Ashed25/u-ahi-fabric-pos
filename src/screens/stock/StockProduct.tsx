@@ -5,7 +5,7 @@ import { dateKey, timeText } from '../../core/fy'
 import { formatInches, formatLargestFirst } from '../../core/length'
 import { formatKs } from '../../core/money'
 import { fabricLeft, isLow } from '../../core/stock'
-import { type MoveReason, type Roll, type Variant, db } from '../../db/schema'
+import { type Roll, type Variant, db } from '../../db/schema'
 import type { Settings } from '../../db/settings'
 import { markRemnant, receivePieces, receiveRoll, setPieces, setRollLength } from '../../db/stock'
 import { useSettings } from '../../db/useSettings'
@@ -162,14 +162,13 @@ function RollCard({ r, settings, counting, onSet, onRemnant }: { r: Roll; settin
 
 function StockDialog({ dialog, productId, settings, counting, onClose }: { dialog: Dialog; productId: number; settings: Settings; counting: boolean; onClose: () => void }) {
   const { t } = useTranslation()
-  const isSet = dialog.kind === 'setPieces' || dialog.kind === 'setRoll'
   const [qty, setQty] = useState(dialog.kind === 'setPieces' && !counting ? String(dialog.v.qty) : '')
   const [tenths, setTenths] = useState<number | undefined>(dialog.kind === 'setRoll' && !counting ? dialog.r.remainingTenths : undefined)
-  const [reason, setReason] = useState<Extract<MoveReason, 'count' | 'adjust' | 'waste'>>(counting ? 'count' : 'adjust')
   const [note, setNote] = useState('')
   const [remnant, setRemnant] = useState<'pct' | 'whole'>(dialog.kind === 'remnant' && dialog.r.remnantPriceKs ? 'whole' : 'pct')
   const [amount, setAmount] = useState(dialog.kind === 'remnant' ? String(dialog.r.remnantPct ?? dialog.r.remnantPriceKs ?? '') : '')
   const [error, setError] = useState('')
+  const reason = counting ? 'count' : 'adjust' // a change during the stock count ticks it off the count list
 
   async function save() {
     try {
@@ -189,7 +188,7 @@ function StockDialog({ dialog, productId, settings, counting, onClose }: { dialo
       }
       onClose()
     } catch (e) {
-      setError(/reason/i.test(String(e)) ? t('stock.errReason') : String(e))
+      setError(String(e))
     }
   }
 
@@ -235,17 +234,8 @@ function StockDialog({ dialog, productId, settings, counting, onClose }: { dialo
             )}
           </>
         )}
-        {isSet && (
-          <div className="grid grid-cols-3 gap-2">
-            {(['count', 'adjust', 'waste'] as const).map((r) => (
-              <Btn key={r} variant={reason === r ? 'primary' : 'plain'} onClick={() => setReason(r)}>
-                {t(`reason.${r}`)}
-              </Btn>
-            ))}
-          </div>
-        )}
         {dialog.kind !== 'remnant' && (
-          <Field label={t(isSet && reason !== 'count' ? 'stock.noteRequired' : 'stock.note')}>
+          <Field label={t('stock.note')}>
             <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
         )}
