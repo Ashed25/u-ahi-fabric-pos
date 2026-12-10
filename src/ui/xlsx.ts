@@ -4,6 +4,7 @@ import type { Report, ReportInput } from '../core/reports'
 import type { Unit } from '../core/units'
 import { audit } from '../db/audit'
 import { db } from '../db/schema'
+import { atLeast, currentUserId } from '../db/users'
 
 // The Excel library is large: load it only when exporting.
 const xlsx = () => import('xlsx')
@@ -62,10 +63,13 @@ export function exportReport(label: string, r: Report, input: ReportInput, units
     Length: l.kind === 'length' ? formatEntered(l.entered ?? [], units) : undefined,
     'Length (in)': l.kind === 'length' ? Number(formatInches(l.lengthTenths ?? 0)) : undefined,
     'Unit price (Ks)': l.unitPriceKs, 'Line total (Ks)': l.lineTotalKs, 'Cost (Ks)': l.costKs,
+    Owner: l.owner ?? input.products.find((p) => p.id === l.productId)?.owner,
+    Price: l.reseller ? 'reseller' : l.wholesale ? 'wholesale' : undefined,
   }))
   return save(`report-${label.replace(/[^\w-]+/g, '_')}.xlsx`, [
     ['Summary', summary],
     ['Payment methods', [...Object.entries(r.byMethod).map(([m, v]) => ({ Method: methodName(m), 'In (Ks)': v, 'Paid back (Ks)': r.paidOutByMethod[m] ?? 0 })), ...Object.entries(r.paidOutByMethod).filter(([m]) => !(m in r.byMethod)).map(([m, v]) => ({ Method: methodName(m), 'In (Ks)': 0, 'Paid back (Ks)': v }))]],
+    ['By owner', Object.entries(r.byOwner).map(([o, p]) => ({ Owner: o || '(not marked)', 'Sales excl. CT (Ks)': p.revenueKs, 'Cost (Ks)': p.costKs, 'Profit (Ks)': p.profitKs, 'Sales without cost entered (Ks)': p.uncostedRevenueKs }))],
     ['Best sellers - pieces', r.pieces.map((p) => ({ Product: p.nameMy, Pieces: p.qty, 'Revenue excl. CT (Ks)': p.revenueKs }))],
     ['Best sellers - fabric', r.fabric.map((f) => ({ Product: f.nameMy, Length: formatLargestFirst(f.tenths, units), 'Length (in)': Number(formatInches(f.tenths)), 'Revenue excl. CT (Ks)': f.revenueKs }))],
     ['Sales schedule', scheduleRows(input)],
@@ -92,6 +96,7 @@ export function exportCt(fyLabel: string, quarters: { label: string; r: Report }
 export async function exportAll() {
   const tables = ['sales', 'saleLines', 'payments', 'creditNotes', 'creditLines', 'products', 'variants', 'barcodes', 'rolls', 'stockMoves', 'categories', 'audit'] as const
   const sheets: [string, Row[]][] = []
+  const hide = atLeast(await db.users.get(currentUserId()), 'owner') ? ['photo'] : ['photo', 'resellerPriceKs'] // reseller prices: owner only
   for (const name of tables) {
     const rows = (await db.table(name).toArray()) as Record<string, unknown>[]
     sheets.push([
@@ -99,7 +104,7 @@ export async function exportAll() {
       rows.map((r) =>
         Object.fromEntries(
           Object.entries(r)
-            .filter(([k]) => k !== 'photo')
+            .filter(([k]) => !hide.includes(k))
             .map(([k, v]) => [
               k,
               (k === 'at' || k.endsWith('At')) && typeof v === 'number' ? when(v) : typeof v === 'object' && v !== null ? JSON.stringify(v) : (v as string | number),

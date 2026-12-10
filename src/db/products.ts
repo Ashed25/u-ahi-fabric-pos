@@ -184,6 +184,8 @@ export async function importProducts(items: ParsedProduct[], removeMissing = fal
         widthTenths: it.widthTenths,
         wholesalePriceKs: it.wholesalePriceKs,
         wholesaleMin: it.wholesaleMin,
+        resellerPriceKs: 'resellerPriceKs' in it ? it.resellerPriceKs : before?.resellerPriceKs,
+        owner: 'owner' in it ? it.owner : before?.owner,
         updatedAt: Date.now(),
       }
       // Assign supplier barcodes first so generated ones are only added where none were given.

@@ -26,14 +26,16 @@ export interface SaleOptions {
   discountKs?: number // whole-sale discount, manager/owner only
   discountBy?: number // the manager/owner who approved it
   debtor?: { name: string; phone?: string } // customer pays only part now; the rest is owed under this name
+  reseller?: boolean // reseller prices: owner only
 }
 
-export async function completeSale(cart: CartLine[], payments: PaymentInput[], { creditPayout, discountKs = 0, discountBy, debtor }: SaleOptions = {}): Promise<CompleteResult> {
+export async function completeSale(cart: CartLine[], payments: PaymentInput[], { creditPayout, discountKs = 0, discountBy, debtor, reseller = false }: SaleOptions = {}): Promise<CompleteResult> {
   if (discountKs) await requireRole('manager', discountBy)
+  if (reseller) await requireRole('owner')
   const userId = currentUserId()
   return db.transaction('rw', [db.sales, db.saleLines, db.payments, db.settings, db.variants, db.rolls, db.stockMoves, db.creditNotes, db.products], async () => {
     if (!cart.length) throw new Error('Empty sale')
-    const lines = applyWholesale(cart, await getSetting('roundStep'), await getSetting('roundMode'))
+    const lines = applyWholesale(cart, await getSetting('roundStep'), await getSetting('roundMode'), reseller)
     const ct = await getSetting('ct')
     if (!Number.isSafeInteger(discountKs) || discountKs < 0) throw new Error('Bad discount')
     const totals = cartTotals(lines, ct, discountKs)
@@ -67,8 +69,11 @@ export async function completeSale(cart: CartLine[], payments: PaymentInput[], {
           ? { saleId: sale.id, productId: l.productId, variantId: l.variantId, kind: 'piece', qty: l.qty, nameMy: l.nameMy, sub: l.sub || undefined, unitPriceKs: l.unitPriceKs, ctRateBp, lineTotalKs: l.unitPriceKs * l.qty }
           : { saleId: sale.id, productId: l.productId, kind: 'length', entered: l.entered, lengthTenths: l.lengthTenths, nameMy: l.nameMy, sub: l.sub || undefined, unitPriceKs: l.unitPriceKs, pricingUnit: l.pricingUnit, unitTenths: l.unitTenths, ctRateBp, lineTotalKs: l.lineTotalKs, remnantPct: l.remnantPct, wholeRemnant: l.wholeRemnant }
       if (l.wholesale) row.wholesale = true
+      if (l.reseller) row.reseller = true
+      const product = await db.products.get(l.productId)
+      if (product?.owner) row.owner = product.owner
       // Cost snapshot for profit reports: per piece, or per pricing unit for fabric.
-      const cost = (await db.products.get(l.productId))?.costKs
+      const cost = product?.costKs
       if (cost != null) row.costKs = l.kind === 'piece' ? cost * l.qty : roundFraction(cost * l.lengthTenths, l.unitTenths, 1, 'nearest')
       if (l.kind === 'piece') {
         const v = await db.variants.get(l.variantId)

@@ -17,6 +17,7 @@ const WIDTHS = [36, 45, 58.4]
 const LABEL: Record<Col, string> = {
   type: 'ရောင်းပုံ', name_my: 'အမည် (မြန်မာ)', name_en: 'အမည် (အင်္ဂလိပ်)', category: 'အမျိုးအစား', price_ks: 'ဈေး (ကျပ်) — ခု/ကိုက်',
   wholesale_price_ks: 'လက်ကားဈေး', wholesale_min: 'လက်ကား အနည်းဆုံး', size: 'အရွယ်', colour: 'အရောင်',
+  owner: 'ပိုင်ရှင်', reseller_price_ks: 'ပြန်ရောင်းသူ ဈေး',
   width_inches: 'အနံ (လက်မ)', cost_ks: 'အရင်း (ကျပ်)', barcode: 'ဘားကုဒ်', active: 'ရောင်း/မရောင်း',
   product_id: 'ပစ္စည်း နံပါတ်', variant_id: 'အရွယ် နံပါတ်', [STOCK_COL]: 'လက်ကျန်',
 }
@@ -38,9 +39,11 @@ const HELP = [
   ['name_my', 'အမည် (မြန်မာ) — မဖြစ်မနေ', 'Burmese name — required'],
   ['name_en', 'အမည် (အင်္ဂလိပ်) — မထည့်လည်းရ', 'English name — optional'],
   ['category', 'အမျိုးအစား — စာရင်းမှ ရွေးပါ၊ အသစ်ဆိုရင် ရိုက်ထည့်ပါ', 'Category — choose from the list or type a new one'],
+  ['owner', 'ပိုင်ရှင် အမည် — အစီရင်ခံစာတွင် ပိုင်ရှင် အလိုက် အမြတ် ခွဲပြမည်။ နာမည်ကို အမြဲ တစ်ပုံစံတည်း ရေးပါ — မထည့်လည်းရ', 'Owner\'s name — reports split profit by owner. Always spell a name the same way — optional'],
   ['price_ks', 'ခု: တစ်ခု ဈေး / အလျား: တစ်ကိုက် ဈေး (ကျပ်)', 'piece: price per piece / length: price per yard (ကိုက်) (Ks)'],
   ['wholesale_price_ks', 'လက်ကား ဈေး (price_ks နှင့် ယူနစ်တူ) — မထည့်လည်းရ', 'Wholesale price, same unit as price_ks — optional'],
   ['wholesale_min', 'လက်ကား အနည်းဆုံး — ခု: အထည်ရေ (အရွယ်/အရောင် အားလုံး ပေါင်း) / အလျား: ကိုက် အရေအတွက်', 'Wholesale minimum — piece: number of pieces (all sizes/colours together) / length: number of yards'],
+  ['reseller_price_ks', 'ပြန်ရောင်းသူ ဈေး (price_ks နှင့် ယူနစ်တူ၊ အနည်းဆုံး မရှိ) — ပိုင်ရှင် အကောင့်သာ ရောင်းနိုင်သည် — မထည့်လည်းရ', 'Reseller price, same unit as price_ks, no minimum — only the owner account can sell at it — optional'],
   ['size', 'အရွယ် (ခု သာ)', 'Size (piece only)'],
   ['colour', 'အရောင် (ခု သာ)', 'Colour (piece only)'],
   ['width_inches', 'ပိတ်စ အနံ (လက်မ) ဥပမာ 36, 45, 58.4', 'Fabric width in inches'],
@@ -72,7 +75,8 @@ export async function buildBook(rows: Row[], lists: { categories: string[] }, he
   const categories = [...new Set([...lists.categories, ...rows.map((r) => String(r.category ?? ''))].filter(Boolean))]
   const help = wb.addWorksheet('help')
   const listSheet = wb.addWorksheet('lists', { state: 'hidden' })
-  const listCols = [categories, Object.values(TYPE_WORD), Object.values(ACTIVE_WORD), WIDTHS] as (string | number)[][]
+  const owners = [...new Set(rows.map((r) => String(r.owner ?? '')).filter(Boolean))]
+  const listCols = [categories, Object.values(TYPE_WORD), Object.values(ACTIVE_WORD), WIDTHS, owners] as (string | number)[][]
   listCols.forEach((values, i) => values.forEach((v, r) => (listSheet.getCell(r + 1, i + 1).value = v)))
   const listRef = (i: number) => `lists!$${String.fromCharCode(65 + i)}$1:$${String.fromCharCode(65 + i)}$${Math.max(1, listCols[i].length)}`
 
@@ -94,6 +98,8 @@ export async function buildBook(rows: Row[], lists: { categories: string[] }, he
   check('price_ks', 'ခု: တစ်ခု ဈေး / အလျား: တစ်ကိုက် ဈေး (ကျပ်) — ဂဏန်းသာ', whole(1))
   check('wholesale_price_ks', 'လက်ကားဈေး — မထည့်လည်းရ', whole(1))
   check('wholesale_min', 'လက်ကား အနည်းဆုံး — မထည့်လည်းရ', whole(1))
+  check('reseller_price_ks', 'ပြန်ရောင်းသူ ဈေး — မထည့်လည်းရ', whole(1))
+  if (owners.length) check('owner', 'ပိုင်ရှင် — စာရင်းမှ ရွေးပါ၊ အသစ်ဆိုရင် ရိုက်ထည့်ပါ', { ...list(4), errorStyle: 'information', error: 'ပိုင်ရှင် အသစ် ဖြစ်မည်' })
   check('cost_ks', 'အရင်း (ကျပ်) — မထည့်လည်းရ', whole(0))
   check('width_inches', 'အလျား သာ — စာရင်းမှ ရွေး၊ သို့ ရိုက်ထည့်ပါ', { ...list(3), errorStyle: 'information', error: 'အနံ အသစ်' })
   check('active', 'ရောင်း / မရောင်း (အလွတ် = ရောင်း)', list(2))

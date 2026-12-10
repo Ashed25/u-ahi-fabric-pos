@@ -11,9 +11,11 @@ export const IMPORT_COLUMNS = [
   'name_my',
   'name_en',
   'category',
+  'owner', // optional: whose stock it is. A sheet without this column keeps the owners in the app
   'price_ks', // piece: price per piece. length: price per yard (ကိုက်)
   'wholesale_price_ks', // optional, same unit as price_ks
   'wholesale_min', // pieces (all sizes together) / yards of fabric
+  'reseller_price_ks', // optional, same unit as price_ks, no minimum. A sheet without this column keeps the app's
   'size',
   'colour',
   'width_inches', // length only, e.g. 36, 45, 58.4
@@ -43,6 +45,9 @@ export interface ParsedProduct {
   costKs?: number
   wholesalePriceKs?: number
   wholesaleMin?: number
+  // Present only when the sheet has the column (value may be undefined = cleared); absent = keep what the app has.
+  resellerPriceKs?: number
+  owner?: string
   active: boolean
   barcode?: string // length products
   variants: ParsedVariant[]
@@ -98,6 +103,8 @@ export function parseImport(rows: Record<string, unknown>[], units: Unit[]): { p
     if (str(r.wholesale_price_ks) !== '' && !wsPrice) return err(`wholesale_price_ks must be a whole number above 0 (got "${str(r.wholesale_price_ks)}")`)
     if (str(r.wholesale_min) !== '' && !wsMin) return err(`wholesale_min must be a whole number above 0 (got "${str(r.wholesale_min)}")`)
     if (!wsPrice !== !wsMin) return err('wholesale_price_ks and wholesale_min go together: fill both or neither')
+    const rsPrice = str(r.reseller_price_ks) === '' ? undefined : int(r.reseller_price_ks)
+    if (str(r.reseller_price_ks) !== '' && !rsPrice) return err(`reseller_price_ks must be a whole number above 0 (got "${str(r.reseller_price_ks)}")`)
 
     // A row copied in Excel carries the grey numbers and barcode of the row it came from.
     // Renamed copy = a new product; same name = a new size/colour; either way it gets its own barcode.
@@ -120,7 +127,11 @@ export function parseImport(rows: Record<string, unknown>[], units: Unit[]): { p
     const existing = byKey.get(key)
     if (existing && existing.kind !== kind) return err(`"${nameMy}" has rows with different types`)
     const active = !['no', 'n', '0', 'false', 'hidden', 'မဟုတ်', 'မရောင်း'].includes(str(r.active).toLowerCase())
-    const product = { id, nameMy, nameEn: str(r.name_en), category, costKs: cost, wholesalePriceKs: wsPrice, wholesaleMin: wsMin, active }
+    const product = {
+      id, nameMy, nameEn: str(r.name_en), category, costKs: cost, wholesalePriceKs: wsPrice, wholesaleMin: wsMin, active,
+      ...('reseller_price_ks' in r && { resellerPriceKs: rsPrice }),
+      ...('owner' in r && { owner: str(r.owner) || undefined }),
+    }
 
     if (kind === 'length') {
       if (existing) return err(`fabric "${nameMy}" appears twice (give the copy a new name, or delete one row)`)

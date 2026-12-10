@@ -139,6 +139,22 @@ export function Reports() {
           {r.profit.uncostedRevenueKs > 0 && <span className="block text-amber-800">⚠ {t('reports.uncosted', { amount: formatKs(r.profit.uncostedRevenueKs) })}</span>}
         </p>
 
+        {Object.keys(r.byOwner).some(Boolean) && (
+          <Card title={t('owner.byOwner')}>
+            <RankList
+              rows={Object.entries(r.byOwner)
+                .sort((a, b) => b[1].revenueKs - a[1].revenueKs)
+                .map(([o, p]) => ({
+                  key: o,
+                  name: o || t('owner.none'),
+                  detail: `${t('reports.profit')} ${formatKs(p.profitKs)}${p.uncostedRevenueKs ? ` · ⚠ ${t('reports.uncosted', { amount: formatKs(p.uncostedRevenueKs) })}` : ''}`,
+                  valueKs: p.revenueKs,
+                }))}
+            />
+            <p className="mt-1 text-sm text-slate-600">{t('owner.reportHint')}</p>
+          </Card>
+        )}
+
         <Card title={t('reports.trend')}>
           <TrendChart bars={salesTrend(input.sales, kind, from, to)} />
         </Card>

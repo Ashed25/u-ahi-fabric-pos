@@ -72,13 +72,16 @@ function SellScreen({ settings }: { settings: Settings }) {
   // Whole-sale discount: managers/owners only; % is rounded like fabric prices.
   const [discount, setDiscount] = useState<{ pct?: number; amountKs?: number; by: number }>()
   const [discountOpen, setDiscountOpen] = useState(false)
-  const priced = (ls: CartLine[]) => applyWholesale(ls, settings.roundStep, settings.roundMode)
+  // Reseller prices: owner only, for this sale; off again when the cart empties or someone else is signed in.
+  const [resellerOn, setReseller] = useState(false)
+  const reseller = resellerOn && atLeast(user, 'owner')
+  const priced = (ls: CartLine[], r = reseller) => applyWholesale(ls, settings.roundStep, settings.roundMode, r)
   const shown = priced(lines) // stored lines keep retail prices; wholesale is worked out from the whole cart
   const subtotalKs = cartTotals(shown, settings.ct).subtotalKs
   const discountKs = !discount ? 0 : discount.pct ? roundFraction(subtotalKs * discount.pct, 100, settings.roundStep, 'nearest') : Math.min(discount.amountKs ?? 0, subtotalKs)
   const totals = cartTotals(shown, settings.ct, discountKs)
   useEffect(() => {
-    if (!lines.length) setDiscount(undefined)
+    if (!lines.length) (setDiscount(undefined), setReseller(false))
   }, [lines.length])
 
   function say(f: Flash) {
@@ -137,6 +140,7 @@ function SellScreen({ settings }: { settings: Settings }) {
       discountKs,
       discountBy: discount?.by,
       debtor,
+      reseller,
     })
     setDiscount(undefined)
     setPaying(false)
@@ -282,12 +286,14 @@ function SellScreen({ settings }: { settings: Settings }) {
                       <span className="block text-base text-slate-600">
                         {l.sub} {l.qty > 1 && <b>× {l.qty}</b>}
                         {l.wholesale && <span className="ml-2 text-indigo-700">{t('wholesale.tag')}</span>}
+                        {l.reseller && <span className="ml-2 text-indigo-700">{t('reseller.tag')}</span>}
                       </span>
                     ) : (
                       <span className="block text-base text-slate-600">
                         <b>{formatEntered(l.entered, settings.units, lang)}</b> <span className="text-sm">({formatInches(l.lengthTenths)}")</span>
                         {(l.remnantPct || l.wholeRemnant) && <span className="ml-2 text-amber-700">✂ {l.remnantPct ? `−${l.remnantPct}%` : t('stock.remnant')}</span>}
                         {l.wholesale && <span className="ml-2 text-indigo-700">{t('wholesale.tag')}</span>}
+                        {l.reseller && <span className="ml-2 text-indigo-700">{t('reseller.tag')}</span>}
                       </span>
                     )}
                   </span>
@@ -313,6 +319,7 @@ function SellScreen({ settings }: { settings: Settings }) {
               </div>
             )}
             {totals.ctKs > 0 && <div className="text-sm text-slate-300">{t('receipt.ct')} {formatKs(totals.ctKs)}</div>}
+            {reseller && <div className="text-sm text-indigo-300">🤝 {t('reseller.on')}</div>}
           </div>
           <Btn variant="ok" className="min-h-14 text-2xl side:min-h-20 side:text-3xl" disabled={!lines.length} onClick={() => setPaying(true)}>
             {t('sell.pay')}
@@ -329,6 +336,18 @@ function SellScreen({ settings }: { settings: Settings }) {
             {atLeast(user, 'manager') && lines.length > 0 && (
               <Btn variant="plain" className="shrink-0 px-3 text-base side:text-lg" aria-label={t('discount.button')} onClick={() => setDiscountOpen(true)}>
                 %<span className="hidden side:inline"> {t('discount.button')}</span>
+              </Btn>
+            )}
+            {atLeast(user, 'owner') && lines.length > 0 && (
+              <Btn
+                variant={reseller ? 'primary' : 'plain'}
+                className="shrink-0 px-3 text-base side:text-lg"
+                aria-label={t('reseller.button')}
+                aria-pressed={reseller}
+                onClick={() => setReseller(!reseller)}
+                data-testid="reseller"
+              >
+                🤝<span className="hidden side:inline"> {t('reseller.button')}</span>
               </Btn>
             )}
           </div>
@@ -464,7 +483,7 @@ function SellScreen({ settings }: { settings: Settings }) {
                   <span>
                     {timeText(h.at)} · {t('sell.items', { count: cart.length })}
                   </span>
-                  <span className="text-2xl">{formatKs(cartTotals(priced(cart), settings.ct).totalKs)}</span>
+                  <span className="text-2xl">{formatKs(cartTotals(priced(cart, false), settings.ct).totalKs)}</span>
                 </Btn>
               )
             })}

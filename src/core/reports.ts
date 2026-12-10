@@ -32,7 +32,23 @@ export interface Report {
   byStaff: Record<number, { count: number; totalKs: number }>
   pieces: { productId: number; nameMy: string; qty: number; revenueKs: number }[]
   fabric: { productId: number; nameMy: string; tenths: number; revenueKs: number }[]
-  profit: { revenueKs: number; costKs: number; profitKs: number; uncostedRevenueKs: number }
+  profit: Profit
+  byOwner: Record<string, Profit> // '' = product with no owner marked
+}
+
+export interface Profit {
+  revenueKs: number // excl. CT, after discounts
+  costKs: number
+  profitKs: number // on revenue with a cost entered
+  uncostedRevenueKs: number
+}
+
+const noProfit = (): Profit => ({ revenueKs: 0, costKs: 0, profitKs: 0, uncostedRevenueKs: 0 })
+/** Adds revenue (negative for a return) and its cost (undefined = no cost entered). */
+function tally(p: Profit, revenueKs: number, costKs: number | undefined) {
+  p.revenueKs += revenueKs
+  if (costKs == null) p.uncostedRevenueKs += revenueKs
+  else p.costKs += costKs
 }
 
 const ratio = (amount: number, num: number, den: number) => (den ? roundFraction(amount * num, den, 1, 'nearest') : amount)
@@ -55,8 +71,10 @@ export function buildReport(d: ReportInput): Report {
     voidCount: d.sales.length - done.length,
     grossKs: 0, ctKs: 0, refundsKs: 0, refundsCtKs: 0, netKs: 0, netExCtKs: 0,
     ...moneyIn(done, d.payments), byStaff: {}, pieces: [], fabric: [],
-    profit: { revenueKs: 0, costKs: 0, profitKs: 0, uncostedRevenueKs: 0 },
+    profit: noProfit(), byOwner: {},
   }
+  // Owner when sold; older sales (before owners were marked) use the product's owner today.
+  const owner = (l: SaleLine) => (r.byOwner[l.owner ?? products.get(l.productId)?.owner ?? ''] ??= noProfit())
   for (const s of done) {
     r.grossKs += s.totalKs
     r.ctKs += s.ctKs
@@ -84,9 +102,8 @@ export function buildReport(d: ReportInput): Report {
       fabric.set(l.productId, x)
     }
     const cost = lineCost(l, products)
-    r.profit.revenueKs += rev
-    if (cost == null) r.profit.uncostedRevenueKs += rev
-    else r.profit.costKs += cost
+    tally(r.profit, rev, cost)
+    tally(owner(l), rev, cost)
   }
 
   // Returns count in the period they happen, against the original sale's prices, CT and cost.
@@ -100,15 +117,15 @@ export function buildReport(d: ReportInput): Report {
     if (!s || !l) continue
     const exCt = ratio(cl.amountKs, s.totalKs - s.ctKs, s.totalKs)
     r.refundsCtKs += cl.amountKs - exCt
-    r.profit.revenueKs -= exCt
-    const cost = lineCost(l, products)
-    if (cost == null) r.profit.uncostedRevenueKs -= exCt
-    else r.profit.costKs -= l.kind === 'piece' ? ratio(cost, cl.qty ?? 0, l.qty ?? 1) : cost
+    const full = lineCost(l, products)
+    const cost = full == null ? undefined : -(l.kind === 'piece' ? ratio(full, cl.qty ?? 0, l.qty ?? 1) : full)
+    tally(r.profit, -exCt, cost)
+    tally(owner(l), -exCt, cost)
   }
 
   r.netKs = r.grossKs - r.refundsKs
   r.netExCtKs = r.netKs - (r.ctKs - r.refundsCtKs)
-  r.profit.profitKs = r.profit.revenueKs - r.profit.uncostedRevenueKs - r.profit.costKs
+  for (const p of [r.profit, ...Object.values(r.byOwner)]) p.profitKs = p.revenueKs - p.uncostedRevenueKs - p.costKs
   r.pieces = [...pieces.values()].sort((a, b) => b.qty - a.qty || b.revenueKs - a.revenueKs)
   r.fabric = [...fabric.values()].sort((a, b) => b.tenths - a.tenths)
   return r

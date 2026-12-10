@@ -129,6 +129,7 @@ export function SaleView({ id }: { id: string }) {
                     `${l.sub ? `${l.sub} · ` : ''}${l.qty} × ${formatKs(l.unitPriceKs)}`
                   )}
                   {l.wholesale && <span className="ml-2 text-indigo-700">{t('wholesale.tag')}</span>}
+                  {l.reseller && <span className="ml-2 text-indigo-700">{t('reseller.tag')}</span>}
                 </span>
               </span>
               <span className="text-2xl font-bold">{formatKs(l.lineTotalKs)}</span>

@@ -4,6 +4,7 @@ import { addPiece, type CartLine } from '../core/cart'
 import { db } from './schema'
 import { completeSale, parkSale, resumeParked, saleDetail } from './sales'
 import { setSetting } from './settings'
+import { setCurrentUser } from './users'
 
 beforeEach(async () => {
   await db.delete()
@@ -36,6 +37,20 @@ describe('completeSale', () => {
     expect((await db.variants.get(vid))!.qty).toBe(3)
     expect((await db.rolls.get(rid))!.remainingTenths).toBe(18000 - 2 * 540)
     expect(await db.stockMoves.count()).toBe(4)
+  })
+
+  it('reseller prices only for the owner; lines remember the reseller price and the owner', async () => {
+    const { lines } = await setup()
+    await db.products.update(lines[0].productId, { owner: 'Ma' })
+    const cart = [{ ...lines[0], resellerKs: 11000 } as CartLine]
+    const seller = { id: (await db.users.add({ name: 's', role: 'seller', pinHash: '', salt: '', active: true })) as number, name: 's', role: 'seller' as const, pinHash: '', salt: '', active: true }
+    const owner = { ...seller, id: (await db.users.add({ ...seller, id: undefined, role: 'owner' })) as number, role: 'owner' as const }
+    setCurrentUser(seller)
+    await expect(completeSale(cart, [{ method: 'cash', amountKs: 11000 }], { reseller: true })).rejects.toThrow(/owner/)
+    setCurrentUser(owner)
+    await completeSale(cart, [{ method: 'cash', amountKs: 11000 }], { reseller: true })
+    expect((await db.saleLines.toArray())[0]).toMatchObject({ unitPriceKs: 11000, lineTotalKs: 11000, reseller: true, owner: 'Ma' })
+    setCurrentUser(undefined)
   })
 
   it('a rejected sale writes nothing and does not use a number', async () => {

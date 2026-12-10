@@ -611,5 +611,17 @@
   "import.removeMissing": "Delete them from the shop (products that were sold are hidden instead)",
   "import.doneRemove": "{{removed}} deleted, {{hidden}} hidden",
   "product.pricePerYard": "Price per yard (Ks)",
-  "wholesale.pricePerYard": "Wholesale price per yard (Ks)"
+  "wholesale.pricePerYard": "Wholesale price per yard (Ks)",
+  "reseller.button": "Reseller",
+  "reseller.on": "Reseller prices",
+  "reseller.tag": "reseller",
+  "reseller.price": "Reseller price per piece (Ks)",
+  "reseller.pricePerYard": "Reseller price per yard (Ks)",
+  "reseller.hint": "Only the owner account sees this and can sell at it (🤝 on the sell screen). No minimum. Leave empty for none.",
+  "reseller.err": "Reseller price: a whole number, or leave it empty",
+  "owner.label": "Owner",
+  "owner.hint": "Whose stock this is. Reports split income and profit by owner. Pick a name from the list so it is spelt the same way.",
+  "owner.byOwner": "By owner",
+  "owner.none": "(owner not marked)",
+  "owner.reportHint": "Sales excl. CT, after discounts and returns; profit counts only products with a cost."
 }

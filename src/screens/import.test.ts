@@ -15,7 +15,7 @@ beforeEach(async () => {
 })
 
 it('downloaded sheet uploaded unchanged changes nothing', async () => {
-  await saveProduct({ kind: 'piece', nameMy: 'ရှပ်', nameEn: 'Shirt', active: true, priceKs: 15000, costKs: 9000, wholesalePriceKs: 12000, wholesaleMin: 12, updatedAt: 0 }, [
+  await saveProduct({ kind: 'piece', nameMy: 'ရှပ်', nameEn: 'Shirt', active: true, priceKs: 15000, costKs: 9000, wholesalePriceKs: 12000, wholesaleMin: 12, resellerPriceKs: 11000, owner: 'Ma', updatedAt: 0 }, [
     { productId: 0, size: 'M', qty: 3 },
     { productId: 0, size: 'XL', priceKs: 16500, qty: 1 },
   ])
@@ -67,4 +67,14 @@ it('the template has dropdowns and hints, and its examples upload without errors
   const { products, errors } = parseImport(XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]], { defval: '' }), DEFAULT_UNITS)
   expect(errors).toEqual([])
   expect(products.map((p) => p.kind)).toEqual(['piece', 'length', 'length'])
+})
+
+it("a sheet without the owner and reseller columns keeps them; an empty cell clears them", async () => {
+  const id = await saveProduct({ kind: "piece", nameMy: "ရှပ်", nameEn: "", active: true, priceKs: 15000, resellerPriceKs: 11000, owner: "Ma", updatedAt: 0 }, [{ productId: 0, size: "M", qty: 0 }])
+  const vid = (await db.variants.toArray())[0].id
+  const row = { product_id: id, variant_id: vid, type: "piece", name_my: "ရှပ်", price_ks: 16000, size: "M" }
+  await importProducts(parseImport([row], DEFAULT_UNITS).products)
+  expect(await db.products.get(id)).toMatchObject({ priceKs: 16000, resellerPriceKs: 11000, owner: "Ma" })
+  await importProducts(parseImport([{ ...row, owner: "", reseller_price_ks: "" }], DEFAULT_UNITS).products)
+  expect(await db.products.get(id)).toMatchObject({ resellerPriceKs: undefined, owner: undefined })
 })

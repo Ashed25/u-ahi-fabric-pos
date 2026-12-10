@@ -14,6 +14,8 @@ export interface PieceLine {
   wholesaleKs?: number // product's wholesale price, copied when added
   wholesaleMin?: number // pieces, all sizes/colours together
   wholesale?: boolean // set by applyWholesale
+  resellerKs?: number // product's reseller price, copied when added
+  reseller?: boolean // set by applyWholesale in reseller mode
 }
 
 export interface LengthLine {
@@ -34,6 +36,8 @@ export interface LengthLine {
   wholesaleKs?: number // per pricing unit
   wholesaleMin?: number // tenths of an inch, all cuts of the product together
   wholesale?: boolean // set by applyWholesale
+  resellerKs?: number // per pricing unit
+  reseller?: boolean // set by applyWholesale in reseller mode
 }
 
 export type CartLine = PieceLine | LengthLine
@@ -55,18 +59,23 @@ export function addPiece(lines: CartLine[], item: Omit<PieceLine, 'key' | 'kind'
 /**
  * Wholesale: when the cart holds at least the minimum of a product (all sizes/colours added up,
  * or the total length cut), every line of it is priced at the wholesale price. Remnants keep their own price.
+ * Reseller mode (owner only): every line with a reseller price gets it, whatever the amount; the rest follow wholesale.
  * Lines keep their retail price in the stored cart; call this to price them.
  */
-export function applyWholesale(lines: CartLine[], step: number, mode: RoundMode): CartLine[] {
-  const eligible = (l: CartLine) => !!l.wholesaleKs && !!l.wholesaleMin && !(l.kind === 'length' && (l.remnantPct || l.wholeRemnant))
+export function applyWholesale(lines: CartLine[], step: number, mode: RoundMode, reseller = false): CartLine[] {
+  const remnant = (l: CartLine) => l.kind === 'length' && !!(l.remnantPct || l.wholeRemnant)
+  const asReseller = (l: CartLine) => reseller && !!l.resellerKs && !remnant(l)
+  const eligible = (l: CartLine) => !!l.wholesaleKs && !!l.wholesaleMin && !remnant(l) && !asReseller(l)
   const amount = new Map<number, number>()
   for (const l of lines.filter(eligible)) amount.set(l.productId, (amount.get(l.productId) ?? 0) + (l.kind === 'piece' ? l.qty : l.lengthTenths))
+  const at = (l: CartLine, unitPriceKs: number, flag: 'wholesale' | 'reseller'): CartLine =>
+    l.kind === 'piece'
+      ? { ...l, unitPriceKs, [flag]: true }
+      : { ...l, unitPriceKs, lineTotalKs: fabricLinePrice(unitPriceKs, l.lengthTenths, l.unitTenths, step, mode), [flag]: true }
   return lines.map((l) => {
+    if (asReseller(l)) return at(l, l.resellerKs!, 'reseller')
     if (!eligible(l) || amount.get(l.productId)! < l.wholesaleMin!) return l
-    const unitPriceKs = l.wholesaleKs!
-    return l.kind === 'piece'
-      ? { ...l, unitPriceKs, wholesale: true }
-      : { ...l, unitPriceKs, lineTotalKs: fabricLinePrice(unitPriceKs, l.lengthTenths, l.unitTenths, step, mode), wholesale: true }
+    return at(l, l.wholesaleKs!, 'wholesale')
   })
 }
 

@@ -26,12 +26,13 @@ export async function productRows(units: Unit[]): Promise<Row[]> {
     const base: Row = {
       product_id: p.id, type: TYPE_WORD[p.kind], name_my: p.nameMy, name_en: p.nameEn, category: cat.get(p.categoryId)?.nameMy ?? '',
       wholesale_price_ks: p.wholesalePriceKs, wholesale_min: p.wholesaleMin, cost_ks: p.costKs, active: ACTIVE_WORD[p.active ? 'yes' : 'no'],
+      owner: p.owner, reseller_price_ks: p.resellerPriceKs,
     }
     if (p.kind === 'length') {
       const left = sellableRolls(rolls.filter((r) => r.productId === p.id)).reduce((s, r) => s + r.remainingTenths, 0)
       const yd = perYard(p, units)
       rows.push({
-        ...base, price_ks: yd.unitPriceKs, wholesale_price_ks: yd.wholesalePriceKs, wholesale_min: yd.wholesaleMin,
+        ...base, price_ks: yd.unitPriceKs, wholesale_price_ks: yd.wholesalePriceKs, wholesale_min: yd.wholesaleMin, reseller_price_ks: yd.resellerPriceKs,
         width_inches: p.widthTenths ? formatInches(p.widthTenths) : '', barcode: code(p.id!), [STOCK_COL]: formatLargestFirst(left, units, 'my'),
       })
     } else {

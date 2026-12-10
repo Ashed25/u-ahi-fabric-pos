@@ -64,3 +64,21 @@ describe('wholesale', () => {
     expect(applyWholesale([remnant], 50, 'nearest')[0]).toBe(remnant)
   })
 })
+
+describe('reseller', () => {
+  const rs = { ...shirt, wholesaleKs: 12000, wholesaleMin: 3, resellerKs: 11000 }
+  const plain = { ...shirt, productId: 5, variantId: 50, wholesaleKs: 12000, wholesaleMin: 1 } // no reseller price
+  it('only in reseller mode, with no minimum; products without one still get wholesale', () => {
+    const c = addPiece(addPiece([], rs), plain)
+    expect(applyWholesale(c, 50, 'nearest').map((l) => [l.reseller, l.wholesale, l.unitPriceKs])).toEqual([[undefined, undefined, 15000], [undefined, true, 12000]])
+    const p = applyWholesale(c, 50, 'nearest', true)
+    expect(p.map((l) => [l.reseller, l.wholesale, l.unitPriceKs])).toEqual([[true, undefined, 11000], [undefined, true, 12000]])
+    expect(applyWholesale(p, 50, 'nearest', true)).toEqual(p) // idempotent
+  })
+  it('fabric is priced per line; remnants keep their price', () => {
+    const cut = { ...silk, resellerKs: 6000 } as CartLine
+    expect(applyWholesale([cut], 50, 'nearest', true)[0]).toMatchObject({ reseller: true, unitPriceKs: 6000, lineTotalKs: 12750 }) // 6000 × 764/360 = 12733 → 12750
+    const remnant = { ...cut, remnantPct: 20 } as CartLine
+    expect(applyWholesale([remnant], 50, 'nearest', true)[0]).toBe(remnant)
+  })
+})

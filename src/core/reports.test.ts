@@ -71,6 +71,20 @@ describe('report', () => {
     expect(buildReport(input).profit).toEqual({ revenueKs: 32000, costKs: 16500, profitKs: 10500, uncostedRevenueKs: 5000 })
   })
 
+  it('splits income and profit by owner: snapshot first, else the product owner today; returns come off the seller', () => {
+    const owned: ReportInput = {
+      ...input,
+      lines: [{ ...lines[0], owner: 'Ma' }, lines[1], { ...lines[2], owner: 'Pa' }, lines[3]],
+      creditSaleLines: [{ ...lines[2], owner: 'Pa' }],
+      products: [{ ...input.products[0], owner: 'Pa' }],
+    }
+    expect(buildReport(owned).byOwner).toEqual({
+      Ma: { revenueKs: 15000, costKs: 9000, profitKs: 6000, uncostedRevenueKs: 0 },
+      Pa: { revenueKs: 17000, costKs: 7500, profitKs: 4500, uncostedRevenueKs: 5000 }, // fabric 12000 (owner from product) + shawl 10000 − 5000 returned
+    })
+    expect(Object.keys(buildReport(input).byOwner)).toEqual(['']) // nothing marked
+  })
+
   it('CT threshold warnings at 80% and 100%', () => {
     expect(ctThreshold(39_999_999, 50_000_000).level).toBe('ok')
     expect(ctThreshold(40_000_000, 50_000_000)).toEqual({ pct: 80, level: 'near' })

@@ -32,7 +32,7 @@ export function applyView(items: Item[], view: View, q: string, cat?: number): I
   const needle = q.trim().toLowerCase()
   return items
     .filter(({ p }) => cat === undefined || p.categoryId === cat)
-    .filter(({ p }) => !needle || p.nameMy.includes(needle) || p.nameEn.toLowerCase().includes(needle))
+    .filter(({ p }) => !needle || p.nameMy.includes(needle) || p.nameEn.toLowerCase().includes(needle) || !!p.owner?.toLowerCase().includes(needle))
     .filter(({ p }) => !view.kind || p.kind === view.kind)
     .filter(({ p }) => !view.status || p.active === (view.status === 'active'))
     .filter((d) => !view.stock || (view.stock === 'out' ? d.left <= 0 : short(d)))
@@ -147,6 +147,7 @@ export function Products() {
                 </span>
               </span>
               {!d.p.active && <span className="rounded-lg bg-slate-200 px-2 text-base">{t('products.hidden')}</span>}
+              {d.p.owner && <span className="rounded-lg bg-emerald-100 px-2 text-base text-emerald-900">{d.p.owner}</span>}
               <span className="rounded-lg bg-blue-100 px-2 text-base text-blue-900">
                 {t(d.p.kind === 'piece' ? 'product.kindPiece' : 'product.kindLength')}
               </span>

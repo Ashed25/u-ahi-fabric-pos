@@ -6,7 +6,9 @@ import { perYard } from '../core/pricing'
 import { DEFAULT_QUICK_CUTS, deleteProduct, removeBarcode, saveProduct } from '../db/products'
 import { getSetting } from '../db/settings'
 import { type Barcode, type Product, type Variant, db } from '../db/schema'
+import { atLeast } from '../db/users'
 import { useSettings } from '../db/useSettings'
+import { useSession } from '../session'
 import { BarcodeSvg } from '../ui/BarcodeSvg'
 import { unitName } from '../ui/format'
 import { LengthBuilder } from '../ui/LengthBuilder'
@@ -35,6 +37,9 @@ export function ProductEdit({ id }: { id?: number }) {
   const settings = useSettings()
   const categories = useLiveQuery(() => db.categories.orderBy('sort').toArray(), [])
   const barcodes = useLiveQuery(() => (id ? db.barcodes.where('productId').equals(id).toArray() : []), [id])
+  // Names already used, offered as suggestions so the same owner is always spelt the same way.
+  const owners = useLiveQuery(async () => [...new Set((await db.products.toArray()).map((x) => x.owner).filter(Boolean))] as string[], [])
+  const isOwner = atLeast(useSession().user, 'owner')
 
   const [p, setP] = useState<Product>()
   const [variants, setVariants] = useState<Variant[]>([])
@@ -44,6 +49,7 @@ export function ProductEdit({ id }: { id?: number }) {
   const [low, setLow] = useState('')
   const [wsPrice, setWsPrice] = useState('')
   const [wsMin, setWsMin] = useState('')
+  const [rsPrice, setRsPrice] = useState('')
   const [vPrices, setVPrices] = useState<string[]>([])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -68,6 +74,7 @@ export function ProductEdit({ id }: { id?: number }) {
       setCost(numStr(prod.costKs))
       setWsPrice(numStr(prod.wholesalePriceKs))
       setWsMin(numStr(prod.wholesaleMin))
+      setRsPrice(numStr(prod.resellerPriceKs))
       setLow(numStr(prod.lowStock == null ? undefined : prod.kind === 'length' ? prod.lowStock / YARD : prod.lowStock))
       setVPrices(vs.map((v) => numStr(v.priceKs)))
     })()
@@ -90,6 +97,8 @@ export function ProductEdit({ id }: { id?: number }) {
     const wholesalePriceKs = wsPrice ? toInt(wsPrice) : undefined
     const wholesaleMin = wsMin ? toInt(wsMin) : undefined
     if (!!wsPrice !== !!wholesalePriceKs || !!wsMin !== !!wholesaleMin || !wholesalePriceKs !== !wholesaleMin) return setError(t('wholesale.err'))
+    const resellerPriceKs = rsPrice ? toInt(rsPrice) : undefined
+    if (rsPrice && !resellerPriceKs) return setError(t('reseller.err'))
     const vp = vPrices.map((s) => (s ? toInt(s) : undefined))
     if (vPrices.some((s, i) => s && vp[i] === undefined)) return setError(t('product.errPrice'))
     const lowN = toInt(low)
@@ -100,6 +109,8 @@ export function ProductEdit({ id }: { id?: number }) {
       costKs: toInt(cost),
       wholesalePriceKs,
       wholesaleMin,
+      ...(isOwner ? { resellerPriceKs } : {}), // others can't see it, so they never change it
+      owner: p.owner?.trim() || undefined,
       lowStock: lowN == null ? undefined : p.kind === 'length' ? lowN * YARD : lowN,
       ...(p.kind === 'piece' ? { priceKs } : { unitPriceKs: priceKs }),
     }
@@ -323,6 +334,19 @@ export function ProductEdit({ id }: { id?: number }) {
           </div>
           <p className="mt-1 text-base text-slate-600">{t(p.kind === 'piece' ? 'wholesale.hintPieces' : 'wholesale.hintLength')}</p>
         </Section>
+
+        {isOwner && (
+          <Field label={t(p.kind === 'piece' ? 'reseller.price' : 'reseller.pricePerYard')} hint={t('reseller.hint')}>
+            <input className={inputCls} inputMode="numeric" value={rsPrice} onChange={(e) => setRsPrice(e.target.value)} data-testid="rs-price" />
+          </Field>
+        )}
+
+        <Field label={t('owner.label')} hint={t('owner.hint')}>
+          <input className={inputCls} list="owner-names" value={p.owner ?? ''} onChange={(e) => set({ owner: e.target.value })} data-testid="owner" />
+          <datalist id="owner-names">
+            {owners?.map((o) => <option key={o} value={o} />)}
+          </datalist>
+        </Field>
 
         <Field label={t('product.cost')} hint={t('product.costHint')}>
           <input className={inputCls} inputMode="numeric" value={cost} onChange={(e) => setCost(e.target.value)} />

@@ -29,7 +29,7 @@ test('month report: sales, profit from costs, Excel export; CT warning and CT re
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: /Excel ဖိုင် ထုတ်ရန်/ }).click()
   const wb = readXlsx((await (await download).path())!)
-  expect(wb.SheetNames).toEqual(['Summary', 'Payment methods', 'Best sellers - pieces', 'Best sellers - fabric', 'Sales schedule', 'Items'])
+  expect(wb.SheetNames).toEqual(['Summary', 'Payment methods', 'By owner', 'Best sellers - pieces', 'Best sellers - fabric', 'Sales schedule', 'Items'])
   const fabric = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets['Best sellers - fabric'])
   expect(fabric[0]).toMatchObject({ Product: 'ပိုးထည် အပြာ', Length: '1 ကိုက် 1 တောင်', 'Length (in)': 54 })
   const schedule = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets['Sales schedule'])

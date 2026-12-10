@@ -45,6 +45,8 @@ export interface Product {
   quickCuts?: EnteredLength[] // length
   wholesalePriceKs?: number // per piece, or per pricing unit for fabric
   wholesaleMin?: number // pieces (all sizes/colours together), or pricing units for fabric
+  resellerPriceKs?: number // owner-only price for resellers, same unit as the price; no minimum
+  owner?: string // who owns the stock: reports split profit by this name
   tagged?: boolean // tagging day: label is on the item
   updatedAt: number
 }
@@ -132,6 +134,8 @@ export interface SaleLine {
   wholeRemnant?: boolean
   costKs?: number // cost of this line at the time of sale (when the product has a cost)
   wholesale?: boolean // sold at the wholesale price
+  reseller?: boolean // sold at the reseller price (owner only)
+  owner?: string // product's owner at the time of sale
 }
 
 /**
