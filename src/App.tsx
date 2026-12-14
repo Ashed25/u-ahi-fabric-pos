@@ -8,7 +8,9 @@ import { AuditLog } from './screens/AuditLog'
 import { Backup } from './screens/Backup'
 import { Cloud } from './screens/Cloud'
 import { Debts } from './screens/Debts'
-import { SyncRunner } from './sync/runner'
+import { SyncRunner, syncNow } from './sync/runner'
+import { useSyncStatus } from './sync/engine'
+import { setSetting } from './db/settings'
 import { CtReport } from './screens/CtReport'
 import { Home } from './screens/Home'
 import { Labels } from './screens/Labels'
@@ -52,13 +54,37 @@ export default function App() {
   )
 }
 
+function ViewerWaiting() {
+  const { t } = useTranslation()
+  const s = useSyncStatus()
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-slate-50 p-4">
+      <div className="w-full max-w-lg space-y-4 rounded-3xl bg-white p-6 text-xl shadow">
+        <h1 className="text-3xl font-bold">{t('cloud.roleViewer')}</h1>
+        <p>{t('cloud.viewerNoUsers')}</p>
+        <p className="font-bold">☁ {t(`cloud.state_${s.state}`)}</p>
+        {s.error && s.state !== 'ok' && <p className="break-all font-mono text-base">{s.error}</p>}
+        <Btn className="w-full py-4" onClick={() => void syncNow()}>
+          {t('cloud.syncNow')}
+        </Btn>
+        <Btn variant="plain" className="w-full" onClick={() => void setSetting('deviceRole', '')}>
+          {t('cloud.leaveViewer')}
+        </Btn>
+      </div>
+    </div>
+  )
+}
+
 function Gate() {
   const { t } = useTranslation()
   const hasUsers = useLiveQuery(anyUsers, [])
+  const settings = useSettings()
   const { user } = useSession()
   const { path } = useRoute()
   useAutoLock()
-  if (hasUsers === undefined) return null
+  if (hasUsers === undefined || !settings) return null
+  // A viewer gets its users from the shop tablet (e.g. after the tablet erased everything): wait for them, never set up here.
+  if (!hasUsers && settings.deviceRole === 'viewer') return <ViewerWaiting />
   if (!hasUsers) return <Setup />
   if (!user) return <LockScreen />
 

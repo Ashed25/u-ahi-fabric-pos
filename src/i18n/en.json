@@ -469,6 +469,8 @@
   "cloud.isTablet": "This is now the shop tablet — sending everything",
   "cloud.connected": "Connected — now choose what this device is",
   "cloud.disconnected": "Disconnected",
+  "cloud.viewerNoUsers": "The shop tablet has no owner in the cloud yet. Set up the owner on the shop tablet with the internet on; this device then loads it by itself.",
+  "cloud.leaveViewer": "Stop view-only (use this device on its own)",
   "cloud.viewerBanner": "View only — data from the shop tablet. Sell and make changes on the shop tablet.",
   "cloud.setupTitle": "Connect Supabase (free) — once",
   "cloud.step1": "Create an account at supabase.com → New project (name u-ahi-pos, region Southeast Asia (Singapore))",
