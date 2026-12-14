@@ -54,6 +54,16 @@ it('sheet without product_id uploaded twice updates instead of duplicating', asy
   expect((await db.products.filter((p) => p.nameMy === 'ပိုး').first())?.unitPriceKs).toBe(4500)
 })
 
+it('an old downloaded sheet uploads as new products after everything was deleted', async () => {
+  const rows = [
+    { product_id: 298, variant_id: 412, type: 'piece', name_my: 'ပုဆိုး', price_ks: 27000, barcode: '2000000005225', stock_info: 4 },
+    { product_id: 300, type: 'length', name_my: 'ပိုး', price_ks: 4000 },
+  ]
+  expect(await importProducts(await matchExisting(parseImport(rows, DEFAULT_UNITS).products))).toMatchObject({ added: 2, updated: 0 })
+  expect((await db.variants.toArray())[0].qty).toBe(4)
+  expect(await db.barcodes.get('2000000005225')).toBeTruthy()
+})
+
 it('the template has dropdowns and hints, and its examples upload without errors', async () => {
   const file = await buildBook(EXAMPLES, { categories: ['ပုဆိုး'] }, DETAILS)
   const wb = new ExcelJS.Workbook()

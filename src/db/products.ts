@@ -230,7 +230,9 @@ export async function matchExisting(items: ParsedProduct[]): Promise<ParsedProdu
   const [products, variants, categories] = await Promise.all([db.products.toArray(), db.variants.toArray(), db.categories.toArray()])
   const catName = new Map(categories.map((c) => [c.id, c.nameMy.trim()]))
   const sizeKey = (v: { size?: string; colour?: string }) => `${v.size?.trim() ?? ''}|${v.colour?.trim() ?? ''}`
-  return items.map((it) => {
+  return items.map((sheet) => {
+    // An id from a sheet downloaded before the products were deleted points at nothing: the row is new, matched by name.
+    const it = !sheet.id || products.some((p) => p.id === sheet.id) ? sheet : { ...sheet, id: undefined, variants: sheet.variants.map((v) => ({ ...v, id: undefined })) }
     const id = it.id ?? products.find((p) => p.kind === it.kind && p.nameMy.trim() === it.nameMy && (catName.get(p.categoryId) ?? '') === it.category)?.id
     if (!id) return it
     const free = variants.filter((v) => v.productId === id && !it.variants.some((x) => x.id === v.id))
