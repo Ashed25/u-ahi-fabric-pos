@@ -61,6 +61,17 @@ describe('Excel update sheet', () => {
     expect(products[0].variants.map((v) => [v.id, v.size])).toEqual([[70, 'M'], [undefined, 'XL']])
     expect(products[1]).toMatchObject({ id: 8, kind: 'length', active: true })
   })
+  it('reads stock_info for pieces only; empty keeps the stock, text is an error', () => {
+    const { products, errors } = parse([
+      { type: 'piece', name_my: 'A', price_ks: 1, size: 'M', stock_info: '၆' },
+      { type: 'piece', name_my: 'A', price_ks: 1, size: 'L', stock_info: '' },
+      { type: 'length', name_my: 'B', price_ks: 1, stock_info: '2 ကိုက်' },
+      { type: 'piece', name_my: 'C', price_ks: 1, stock_info: 'many' },
+    ])
+    expect(errors.map((e) => e.row)).toEqual([5])
+    expect(products[0].variants.map((v) => v.qty)).toEqual([6, undefined])
+    expect(products[1].kind).toBe('length')
+  })
   it('reports bad ids and half-filled wholesale', () => {
     const { errors } = parse([
       { product_id: 'x', type: 'piece', name_my: 'A', price_ks: 1 },

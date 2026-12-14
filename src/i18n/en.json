@@ -610,6 +610,7 @@
   "import.missing": "{{count}} not in the file (rows deleted)",
   "import.removeMissing": "Delete them from the shop (products that were sold are hidden instead)",
   "import.doneRemove": "{{removed}} deleted, {{hidden}} hidden",
+  "import.stockChanges": "Stock left will change for {{count}} — check the numbers (an old file would undo sales made since)",
   "product.pricePerYard": "Price per yard (Ks)",
   "wholesale.pricePerYard": "Wholesale price per yard (Ks)",
   "reseller.button": "Reseller",

@@ -47,7 +47,7 @@ export function Import() {
   const { t } = useTranslation()
   const settings = useSettings()
   const fileRef = useRef<HTMLInputElement>(null)
-  const [parsed, setParsed] = useState<{ products: ParsedProduct[]; errors: ImportError[]; missing: string[] }>()
+  const [parsed, setParsed] = useState<{ products: ParsedProduct[]; errors: ImportError[]; missing: string[]; stock: string[] }>()
   const [remove, setRemove] = useState(true)
   const [msg, setMsg] = useState<{ ok: boolean; text: string }>()
   const [busy, setBusy] = useState(false)
@@ -78,8 +78,15 @@ export function Import() {
         ...gone.products.map((x) => x.nameMy),
         ...gone.variants.map((v) => `${names.get(v.productId)} (${[v.size, v.colour].filter(Boolean).join(' · ')})`),
       ]
+      // An old file would undo sales made since it was downloaded, so every stock change is shown before saving.
+      const qtyOf = new Map((await db.variants.toArray()).map((v) => [v.id, v.qty]))
+      const stock = products.flatMap((x) =>
+        x.variants
+          .filter((v) => v.qty !== undefined && v.qty !== (qtyOf.get(v.id) ?? 0))
+          .map((v) => `${[x.nameMy, v.size, v.colour].filter(Boolean).join(' · ')}: ${qtyOf.get(v.id) ?? 0} → ${v.qty}`),
+      )
       setRemove(true)
-      setParsed({ ...p, products, missing })
+      setParsed({ ...p, products, missing, stock })
     } catch (e) {
       setMsg({ ok: false, text: `${t('import.badFile')} (${String(e)})` })
     }
@@ -113,7 +120,7 @@ export function Import() {
         <Btn variant="plain" className="w-full" onClick={downloadAll} data-testid="download-products">
           ⬇ {t('import.downloadAll')}
         </Btn>
-        <Btn variant="plain" className="w-full" onClick={() => save(EXAMPLES, 'u-ahi-products-template.xlsx', DETAILS)}>
+        <Btn variant="plain" className="w-full" onClick={() => save(EXAMPLES, 'u-ahi-products-template.xlsx', [...DETAILS, STOCK_COL])}>
           ⬇ {t('import.template')}
         </Btn>
         <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
@@ -144,6 +151,16 @@ export function Import() {
                   ))}
                 </ul>
               </>
+            )}
+            {parsed.stock.length > 0 && (
+              <div className="mt-3 rounded-xl border-2 border-amber-300 bg-amber-50 p-3" data-testid="import-stock">
+                <p className="text-xl font-bold">{t('import.stockChanges', { count: parsed.stock.length })}</p>
+                <ul className="max-h-48 list-disc overflow-auto pl-8 text-lg">
+                  {parsed.stock.map((line, i) => (
+                    <li key={i}>{line}</li>
+                  ))}
+                </ul>
+              </div>
             )}
             {parsed.missing.length > 0 && (
               <div className="mt-3 rounded-xl border-2 border-red-300 bg-red-50 p-3">

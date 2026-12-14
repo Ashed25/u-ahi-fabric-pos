@@ -22,6 +22,7 @@ export const IMPORT_COLUMNS = [
   'cost_ks', // optional
   'barcode', // optional existing barcode; otherwise one is generated. Adds a barcode; never removes one
   'active', // yes / no (no = hidden from selling); empty = yes
+  'stock_info', // piece: stock left, sets the count when it differs; empty = keep. Fabric: read-only (rolls are added in the app)
 ] as const
 
 export interface ParsedVariant {
@@ -30,6 +31,7 @@ export interface ParsedVariant {
   colour?: string
   priceKs?: number // only when different from the product price
   barcode?: string
+  qty?: number // stock left from the sheet; undefined = keep the app's
 }
 
 export interface ParsedProduct {
@@ -152,6 +154,8 @@ export function parseImport(rows: Record<string, unknown>[], units: Unit[]): { p
     }
 
     const p = existing ?? { kind, ...product, priceKs: price, variants: [] }
+    const qty = str(r.stock_info) === '' ? undefined : int(r.stock_info)
+    if (str(r.stock_info) !== '' && qty === undefined) return err(`stock_info must be a whole number, 0 or more (got "${str(r.stock_info)}")`)
     const size = str(r.size)
     const colour = str(r.colour)
     if (p.variants.some((v) => (v.size ?? '') === size && (v.colour ?? '') === colour))
@@ -162,6 +166,7 @@ export function parseImport(rows: Record<string, unknown>[], units: Unit[]): { p
       colour: colour || undefined,
       priceKs: price !== p.priceKs ? price : undefined,
       barcode: barcode || undefined,
+      qty,
     })
     byKey.set(key, p)
   })

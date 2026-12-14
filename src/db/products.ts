@@ -3,7 +3,7 @@ import type { ParsedProduct } from '../core/importer'
 import { audit } from './audit'
 import { type Barcode, type Product, type Variant, db } from './schema'
 import { getSetting, setSetting } from './settings'
-import { requireRole } from './users'
+import { currentUserId, requireRole } from './users'
 
 const WRITE_TABLES = () => [db.products, db.variants, db.barcodes, db.settings, db.audit, db.categories]
 
@@ -141,7 +141,7 @@ async function categoryId(nameMy: string): Promise<number | undefined> {
 
 /**
  * Import parsed Excel rows in one transaction: all or nothing. Rows with an id update that product
- * (stock, photo and quick cuts are kept); the rest are added. Barcodes are generated wherever an item has none.
+ * (photo, quick cuts and fabric rolls are kept; a piece's stock changes only where the sheet's stock_info differs); the rest are added. Barcodes are generated wherever an item has none.
  * removeMissing (a full downloaded sheet): products and sizes/colours whose rows were deleted are deleted too;
  * a product that was ever sold is hidden instead, so past sales and reports keep pointing at it.
  */
@@ -194,7 +194,13 @@ export async function importProducts(items: ParsedProduct[], removeMissing = fal
       for (const v of it.variants) {
         const old = v.id ? await db.variants.get(v.id) : undefined
         if (v.id && old?.productId !== id) throw new Error(`variant_id ${v.id} does not belong to ${it.nameMy}`)
-        const vid = (await db.variants.put({ ...(old ?? { productId: id, qty: 0 }), size: v.size, colour: v.colour, priceKs: v.priceKs })) as number
+        const was = old?.qty ?? 0
+        const qty = v.qty ?? was
+        const vid = (await db.variants.put({ ...(old ?? { productId: id }), qty, size: v.size, colour: v.colour, priceKs: v.priceKs })) as number
+        if (qty !== was) {
+          await db.stockMoves.add({ at: Date.now(), userId: currentUserId(), reason: 'adjust', note: 'Excel', productId: id, variantId: vid, deltaQty: qty - was })
+          await audit('stock.adjust', `variant:${vid}`, { qty: was }, { qty, note: 'Excel' })
+        }
         if (v.barcode) await linkCode(v.barcode, id, vid)
       }
       await ensureBarcodes({ ...p, id })

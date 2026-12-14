@@ -68,6 +68,15 @@ describe('products & barcodes', () => {
     expect(await db.products.count()).toBe(1)
   })
 
+  it('import sets stock_info counts with a stock move; empty keeps the count', async () => {
+    await importProducts([{ kind: 'piece', nameMy: 'Y', nameEn: '', active: true, category: '', priceKs: 1000, variants: [{ size: 'M', qty: 6 }, { size: 'L' }] }])
+    const [m, l] = await db.variants.orderBy('id').toArray()
+    expect([m.qty, l.qty]).toEqual([6, 0])
+    await importProducts([{ id: m.productId, kind: 'piece', nameMy: 'Y', nameEn: '', active: true, category: '', priceKs: 1000, variants: [{ id: m.id, size: 'M', qty: 4 }, { id: l.id, size: 'L' }] }])
+    expect((await db.variants.orderBy('id').toArray()).map((v) => v.qty)).toEqual([4, 0])
+    expect((await db.stockMoves.toArray()).map((s) => s.deltaQty)).toEqual([6, -2])
+  })
+
   it('import creates categories and barcodes', async () => {
     await importProducts([
       { kind: 'piece', nameMy: 'Y', nameEn: '', active: true, category: 'အင်္ကျီ', priceKs: 1000, variants: [{ size: 'M' }, { size: 'L', barcode: '99998888' }] },
