@@ -9,7 +9,7 @@ import { useSettings } from '../db/useSettings'
 import { methodName, unitName } from '../ui/format'
 import { Btn, Screen } from '../ui/kit'
 
-const GROUPS = ['', 'product', 'barcode', 'stock', 'sale', 'return', 'credit', 'debt', 'borrow', 'settings', 'user', 'export', 'cash'] as const
+const GROUPS = ['', 'product', 'barcode', 'stock', 'sale', 'return', 'credit', 'debt', 'discount', 'borrow', 'settings', 'user', 'export', 'cash'] as const
 
 // Which settings screen label names each setting key.
 const SETTING_LABEL: Record<string, string> = {

@@ -69,8 +69,8 @@ function SellScreen({ settings }: { settings: Settings }) {
   }, [lines.map((l) => l.productId).join()])
   const held = useLiveQuery(() => db.parked.orderBy('at').toArray(), [])
   const { user, lock, approve } = useSession()
-  // Whole-sale discount: managers/owners only; % is rounded like fabric prices.
-  const [discount, setDiscount] = useState<{ pct?: number; amountKs?: number; by: number }>()
+  // Whole-sale discount: anyone selling; recorded in the audit log. % is rounded like fabric prices.
+  const [discount, setDiscount] = useState<{ pct?: number; amountKs?: number }>()
   const [discountOpen, setDiscountOpen] = useState(false)
   // Reseller prices: owner only, for this sale; off again when the cart empties or someone else is signed in.
   const [resellerOn, setReseller] = useState(false)
@@ -138,7 +138,6 @@ function SellScreen({ settings }: { settings: Settings }) {
     const r = await completeSale(lines, payments, {
       creditPayout: creditCn && creditBackKs > 0 ? { cnId: creditCn, method: 'cash', amountKs: creditBackKs } : undefined,
       discountKs,
-      discountBy: discount?.by,
       debtor,
       reseller,
     })
@@ -333,7 +332,7 @@ function SellScreen({ settings }: { settings: Settings }) {
                 📷 {t('sell.byPhoto')}
               </Btn>
             )}
-            {atLeast(user, 'manager') && lines.length > 0 && (
+            {lines.length > 0 && (
               <Btn variant="plain" className="shrink-0 px-3 text-base side:text-lg" aria-label={t('discount.button')} onClick={() => setDiscountOpen(true)}>
                 %<span className="hidden side:inline"> {t('discount.button')}</span>
               </Btn>
@@ -354,12 +353,12 @@ function SellScreen({ settings }: { settings: Settings }) {
         </aside>
       </div>
 
-      {discountOpen && user && (
+      {discountOpen && (
         <DiscountDialog
           subtotalKs={subtotalKs}
           onClose={() => setDiscountOpen(false)}
           onSet={(d) => {
-            setDiscount(d && { ...d, by: user.id! })
+            setDiscount(d)
             setDiscountOpen(false)
           }}
         />

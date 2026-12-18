@@ -61,8 +61,8 @@ describe('users & PINs', () => {
 })
 
 describe('what a seller may do', () => {
-  it('sells (recorded under their name) but cannot change products, stock or discount', async () => {
-    const { seller, managerId } = await team()
+  it('sells and gives discounts (recorded under their name) but cannot change products or stock', async () => {
+    const { seller } = await team()
     const pid = await saveProduct(shirt, [{ productId: 0, qty: 3 }]) // owner
     const [v] = await db.variants.toArray()
     setCurrentUser(seller)
@@ -70,10 +70,10 @@ describe('what a seller may do', () => {
     await expect(receiveRoll(pid, 360)).rejects.toThrow(/Not allowed/)
 
     const lines = addPiece([], { productId: pid, variantId: v.id!, nameMy: 'ရှပ်', sub: '', unitPriceKs: 15000 })
-    await expect(completeSale(lines, [{ method: 'cash', amountKs: 14000 }], { discountKs: 1000 })).rejects.toThrow(/Not allowed/)
-    const { sale } = await completeSale(lines, [{ method: 'cash', amountKs: 14000 }], { discountKs: 1000, discountBy: managerId })
+    const { sale } = await completeSale(lines, [{ method: 'cash', amountKs: 14000 }], { discountKs: 1000 })
     expect(sale).toMatchObject({ userId: seller.id, discountKs: 1000, totalKs: 14000 })
     expect((await db.stockMoves.where('reason').equals('sale').first())!.userId).toBe(seller.id)
+    expect(await db.audit.where('action').equals('discount.give').first()).toMatchObject({ userId: seller.id, entity: `sale:${sale.id}`, before: { subtotalKs: 15000 }, after: { discountKs: 1000, totalKs: 14000 } })
   })
 
   it('returns and voids need a manager PIN (recorded as approver)', async () => {

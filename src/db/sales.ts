@@ -1,6 +1,7 @@
 import { type CartLine, applyWholesale, cartTotals } from '../core/cart'
 import { roundFraction } from '../core/pricing'
 import { defaultRoll, sellableRolls } from '../core/stock'
+import { audit } from './audit'
 import { creditLeft } from './returns'
 import { currentUserId, requireRole } from './users'
 import { type Payment, type Sale, type SaleLine, db } from './schema'
@@ -23,17 +24,15 @@ export interface CompleteResult {
 export interface SaleOptions {
   // Exchange credit worth more than the new items: the rest is paid back (in the same transaction).
   creditPayout?: { cnId: string; method: string; amountKs: number }
-  discountKs?: number // whole-sale discount, manager/owner only
-  discountBy?: number // the manager/owner who approved it
+  discountKs?: number // whole-sale discount: anyone selling may give one; recorded in the audit log
   debtor?: { name: string; phone?: string } // customer pays only part now; the rest is owed under this name
   reseller?: boolean // reseller prices: owner only
 }
 
-export async function completeSale(cart: CartLine[], payments: PaymentInput[], { creditPayout, discountKs = 0, discountBy, debtor, reseller = false }: SaleOptions = {}): Promise<CompleteResult> {
-  if (discountKs) await requireRole('manager', discountBy)
+export async function completeSale(cart: CartLine[], payments: PaymentInput[], { creditPayout, discountKs = 0, debtor, reseller = false }: SaleOptions = {}): Promise<CompleteResult> {
   if (reseller) await requireRole('owner')
   const userId = currentUserId()
-  return db.transaction('rw', [db.sales, db.saleLines, db.payments, db.settings, db.variants, db.rolls, db.stockMoves, db.creditNotes, db.products], async () => {
+  return db.transaction('rw', [db.sales, db.saleLines, db.payments, db.settings, db.variants, db.rolls, db.stockMoves, db.creditNotes, db.products, db.audit], async () => {
     if (!cart.length) throw new Error('Empty sale')
     const lines = applyWholesale(cart, await getSetting('roundStep'), await getSetting('roundMode'), reseller)
     const ct = await getSetting('ct')
@@ -94,6 +93,7 @@ export async function completeSale(cart: CartLine[], payments: PaymentInput[], {
     }
     for (const p of payments) await db.payments.add({ ...p, saleId: sale.id })
     if (creditPayout?.amountKs) await db.payments.add({ saleId: creditPayout.cnId, method: creditPayout.method, amountKs: -creditPayout.amountKs, at: now })
+    if (discountKs) await audit('discount.give', `sale:${sale.id}`, { subtotalKs: totals.subtotalKs }, { discountKs, totalKs: totals.totalKs }, userId)
     await setSetting('saleSeq', seq)
     return { sale, practice }
   })

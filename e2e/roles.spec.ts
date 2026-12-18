@@ -26,10 +26,10 @@ test('owner adds a seller; seller sells; a return needs a manager PIN; owner are
   await pin(page, '1111')
   await expect(page.getByTestId('scan-area')).toBeVisible()
 
-  // Seller sells; no discount button for sellers
+  // Seller sells; sellers may give discounts too (recorded in the audit log)
   await scan(page, SHIRT_M)
   await expect(page.getByTestId('total')).toHaveText('15,000')
-  await expect(page.getByRole('button', { name: /လျှော့ဈေး/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /လျှော့ဈေး/ })).toBeVisible()
   await page.getByRole('button', { name: 'ငွေရှင်းရန်' }).click()
   await page.getByRole('button', { name: 'ကွက်တိ' }).click()
   await page.getByRole('button', { name: /ပြီးပြီ/ }).click()
@@ -84,6 +84,7 @@ test('owner adds a seller; seller sells; a return needs a manager PIN; owner are
   await page.getByRole('button', { name: 'အိုကေ' }).click()
   await expect(page.getByText('ငွေ ပြန်အမ်းသည်').first()).toBeVisible()
   await expect(page.getByText('ဝန်ထမ်း ထည့်သည်').first()).toBeVisible()
+  await expect(page.getByText('ဈေးလျှော့ပေးသည်').first()).toBeVisible()
 
   // Sales history shows who sold
   await nav(page, '#/reports')
