@@ -500,11 +500,26 @@ function SellScreen({ settings }: { settings: Settings }) {
 function DiscountDialog({ subtotalKs, onSet, onClose }: { subtotalKs: number; onSet: (d?: { pct?: number; amountKs?: number }) => void; onClose: () => void }) {
   const { t } = useTranslation()
   const [amount, setAmount] = useState('')
-  const n = toInt(amount)
+  const [price, setPrice] = useState('')
+  // "Sell for 10,000" = discount the rest. shortcut: with CT added on top (exclusive), CT still comes on top of this price; fine while the shop isn't CT-registered or prices include CT.
+  const sellFor = toInt(price)
+  const n = sellFor !== undefined ? subtotalKs - sellFor : toInt(amount)
   return (
     <Modal onClose={onClose}>
       <BlockScans />
       <h2 className="mb-4 text-2xl font-bold">% {t('discount.button')}</h2>
+      <label className="mb-4 block text-xl">
+        {t('discount.sellFor')}
+        <input
+          className={inputCls}
+          inputMode="numeric"
+          placeholder={formatKs(subtotalKs)}
+          value={price}
+          onChange={(e) => (setPrice(e.target.value), setAmount(''))}
+          data-testid="sell-for"
+        />
+      </label>
+      {sellFor !== undefined && n! > 0 && n! <= subtotalKs && <p className="-mt-2 mb-4 text-xl font-bold text-green-800">{t('discount.willDiscount', { amount: formatKs(n!) })}</p>}
       <div className="mb-4 grid grid-cols-4 gap-2">
         {[5, 10, 15, 20].map((p) => (
           <Btn key={p} variant="plain" className="text-2xl" onClick={() => onSet({ pct: p })}>
@@ -514,7 +529,7 @@ function DiscountDialog({ subtotalKs, onSet, onClose }: { subtotalKs: number; on
       </div>
       <label className="block text-xl">
         {t('discount.amount')}
-        <input className={inputCls} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <input className={inputCls} inputMode="numeric" value={amount} onChange={(e) => (setAmount(e.target.value), setPrice(''))} />
       </label>
       <div className="mt-4 grid grid-cols-3 gap-3">
         <Btn variant="plain" onClick={() => onSet(undefined)}>
@@ -523,7 +538,7 @@ function DiscountDialog({ subtotalKs, onSet, onClose }: { subtotalKs: number; on
         <Btn variant="plain" onClick={onClose}>
           {t('common.cancel')}
         </Btn>
-        <Btn variant="ok" disabled={!n || n > subtotalKs} onClick={() => onSet({ amountKs: n })}>
+        <Btn variant="ok" disabled={!n || n < 0 || n > subtotalKs} onClick={() => onSet({ amountKs: n })}>
           {t('common.ok')}
         </Btn>
       </div>

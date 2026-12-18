@@ -64,6 +64,13 @@ test('owner adds a seller; seller sells; a return needs a manager PIN; owner are
   await page.getByRole('button', { name: '10%' }).click()
   await expect(page.getByTestId('discount')).toContainText('1,500')
   await expect(page.getByTestId('total')).toHaveText('13,500')
+  // Or: type the price to sell for; the rest is the discount
+  await page.getByRole('button', { name: /လျှော့ဈေး/ }).click()
+  await page.getByTestId('sell-for').fill('12000')
+  await expect(page.getByText('3,000 ကျပ် လျှော့မည်')).toBeVisible()
+  await page.getByRole('button', { name: 'အိုကေ' }).click()
+  await expect(page.getByTestId('discount')).toContainText('3,000')
+  await expect(page.getByTestId('total')).toHaveText('12,000')
   await page.getByRole('button', { name: 'ငွေရှင်းရန်' }).click()
   await page.getByRole('button', { name: 'ကွက်တိ' }).click()
   await page.getByRole('button', { name: /ပြီးပြီ/ }).click()

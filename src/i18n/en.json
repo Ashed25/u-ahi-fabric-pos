@@ -438,6 +438,8 @@
   "audit.g_export": "Exports",
   "audit.g_cash": "Cash checks",
   "discount.button": "Discount",
+  "discount.sellFor": "Sell for (Ks) — the rest is discounted",
+  "discount.willDiscount": "{{amount}} Ks discount",
   "discount.amount": "or discount amount (Ks)",
   "discount.none": "No discount",
   "settings.autoLock": "Auto-lock (minutes)",

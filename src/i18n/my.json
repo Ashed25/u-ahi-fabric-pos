@@ -438,6 +438,8 @@
   "audit.g_export": "ထုတ်ယူမှု",
   "audit.g_cash": "ငွေသား စစ်",
   "discount.button": "လျှော့ဈေး",
+  "discount.sellFor": "ရောင်းမည့်ဈေး (ကျပ်) — ပိုသည့်ငွေ လျှော့ပေးမည်",
+  "discount.willDiscount": "{{amount}} ကျပ် လျှော့မည်",
   "discount.amount": "(သို့) လျှော့မည့် ငွေ (ကျပ်)",
   "discount.none": "မလျှော့တော့",
   "settings.autoLock": "အလိုအလျောက် သော့ခတ် (မိနစ်)",
