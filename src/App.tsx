@@ -7,6 +7,7 @@ import { anyUsers, atLeast } from './db/users'
 import { AuditLog } from './screens/AuditLog'
 import { Backup } from './screens/Backup'
 import { Cloud } from './screens/Cloud'
+import { Borrows, Lend } from './screens/Borrows'
 import { Debts } from './screens/Debts'
 import { SyncRunner, syncNow } from './sync/runner'
 import { useSyncStatus } from './sync/engine'
@@ -128,6 +129,8 @@ function route(path: string[]): ReactNode {
       return <Today />
     case 'debts':
       return <Debts />
+    case 'borrows':
+      return path[1] === 'new' ? <Lend /> : <Borrows />
     case 'reports':
       return <Reports />
     case 'ct':

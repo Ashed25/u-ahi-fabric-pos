@@ -9,7 +9,7 @@ import { useSettings } from '../db/useSettings'
 import { methodName, unitName } from '../ui/format'
 import { Btn, Screen } from '../ui/kit'
 
-const GROUPS = ['', 'product', 'barcode', 'stock', 'sale', 'return', 'credit', 'debt', 'settings', 'user', 'export', 'cash'] as const
+const GROUPS = ['', 'product', 'barcode', 'stock', 'sale', 'return', 'credit', 'debt', 'borrow', 'settings', 'user', 'export', 'cash'] as const
 
 // Which settings screen label names each setting key.
 const SETTING_LABEL: Record<string, string> = {
@@ -119,7 +119,8 @@ export function AuditLog() {
       case 'credit':
         return id
       case 'debtor':
-        return entity.slice('debtor:'.length)
+      case 'borrower':
+        return entity.slice(kind.length + 1)
       case 'roll':
         return `${data!.products.get(data!.rolls.get(n)) ?? ''} · ${t('stock.roll')} #${id}`
       case 'variant': {

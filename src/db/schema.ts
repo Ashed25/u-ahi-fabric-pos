@@ -79,7 +79,7 @@ export interface Roll {
   receivedAt: number
 }
 
-export type MoveReason = 'sale' | 'return' | 'receive' | 'adjust' | 'count' | 'waste'
+export type MoveReason = 'sale' | 'return' | 'receive' | 'adjust' | 'count' | 'waste' | 'borrow' | 'borrowBack'
 
 export interface StockMove {
   id?: number
@@ -183,6 +183,22 @@ export interface CreditLine {
   amountKs: number
 }
 
+/** Pieces lent to a customer to try. Out of stock until given back (backAt set). One row per size/colour. */
+export interface Borrow {
+  id?: number
+  at: number
+  userId: number
+  name: string // who has it, as typed
+  phone?: string
+  productId: number
+  variantId: number
+  qty: number
+  nameMy: string // snapshot, like sale lines
+  sub?: string // size · colour
+  backAt?: number
+  backBy?: number
+}
+
 export interface AuditEntry {
   id?: number
   at: number
@@ -215,6 +231,7 @@ export class PosDB extends Dexie {
   parked!: EntityTable<Parked, 'id'>
   creditNotes!: EntityTable<CreditNote, 'id'>
   creditLines!: EntityTable<CreditLine, 'id'>
+  borrows!: EntityTable<Borrow, 'id'>
   audit!: EntityTable<AuditEntry, 'id'>
   outbox!: EntityTable<OutboxItem, 'id'>
 
@@ -242,6 +259,8 @@ export class PosDB extends Dexie {
     this.version(2).stores({ creditLines: '++id, creditId, saleId, saleLineId' })
     // v3: find partly-paid sales by who owes
     this.version(3).stores({ sales: 'id, at, seq, userId, status, debtor' })
+    // v4: pieces lent out to try
+    this.version(4).stores({ borrows: '++id, at' })
   }
 }
 

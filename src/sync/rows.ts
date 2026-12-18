@@ -4,7 +4,7 @@ import { SHARED_SETTINGS } from '../db/settings'
 /** Tables copied to the cloud. Held sales (parked) and the old outbox stay on the device. */
 export const SYNCED = [
   'settings', 'users', 'categories', 'products', 'variants', 'barcodes', 'rolls', 'stockMoves',
-  'sales', 'saleLines', 'payments', 'creditNotes', 'creditLines', 'audit',
+  'sales', 'saleLines', 'payments', 'creditNotes', 'creditLines', 'borrows', 'audit',
 ] as const
 export type SyncedTable = (typeof SYNCED)[number]
 

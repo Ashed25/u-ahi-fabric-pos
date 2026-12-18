@@ -94,7 +94,7 @@ export function exportCt(fyLabel: string, quarters: { label: string; r: Report }
 
 /** Everything, for the accountant (photos left out). */
 export async function exportAll() {
-  const tables = ['sales', 'saleLines', 'payments', 'creditNotes', 'creditLines', 'products', 'variants', 'barcodes', 'rolls', 'stockMoves', 'categories', 'audit'] as const
+  const tables = ['sales', 'saleLines', 'payments', 'creditNotes', 'creditLines', 'products', 'variants', 'barcodes', 'rolls', 'stockMoves', 'borrows', 'categories', 'audit'] as const
   const sheets: [string, Row[]][] = []
   const hide = atLeast(await db.users.get(currentUserId()), 'owner') ? ['photo'] : ['photo', 'resellerPriceKs'] // reseller prices: owner only
   for (const name of tables) {
