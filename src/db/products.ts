@@ -9,6 +9,13 @@ const WRITE_TABLES = () => [db.products, db.variants, db.barcodes, db.settings, 
 
 /** Next in-store EAN-13. Must run inside a transaction that includes settings + barcodes. Never reuses a number. */
 async function nextInternalCode(): Promise<string> {
+  if ((await getSetting('deviceRole')) === 'viewer') {
+    // A laptop/phone can't count on the tablet's numbers (they may not have arrived): its own range 29…, random, never one already here.
+    let code: string
+    do code = internalEan13(1 + Math.floor(Math.random() * 9_999_999_999), '29')
+    while (await db.barcodes.get(code))
+    return code
+  }
   const prefix = await getSetting('barcodePrefix')
   let seq = await getSetting('barcodeSeq')
   let code: string

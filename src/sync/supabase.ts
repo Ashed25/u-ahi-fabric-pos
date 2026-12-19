@@ -61,8 +61,9 @@ export function supabaseApi(client: SupabaseClient, device: string): CloudApi {
     async upsert(list) {
       check(await rows().upsert(list.map((r) => ({ ...r, device })), { onConflict: 'shop,tbl,id', defaultToNull: false }))
     },
-    async pull(after, limit) {
-      return check(await rows().select('tbl,id,data,deleted,seq').gt('seq', after).order('seq').limit(limit)) ?? []
+    async pull(after, limit, skipOwn) {
+      const q = rows().select('tbl,id,data,deleted,seq').gt('seq', after)
+      return check(await (skipOwn ? q.neq('device', device) : q).order('seq').limit(limit)) ?? []
     },
     async getMeta(id) {
       const r = check(await rows().select('data').eq('tbl', '_meta').eq('id', id).maybeSingle())

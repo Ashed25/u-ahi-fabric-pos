@@ -8,8 +8,8 @@ export const SYNCED = [
 ] as const
 export type SyncedTable = (typeof SYNCED)[number]
 
-/** On a viewer device these may still be written locally (preferences, its own audit of exports). */
-export const VIEWER_WRITABLE = new Set<string>(['settings', 'audit'])
+/** A viewer (laptop/phone) may write these: its own preferences, plus products and stock (never sales). All but settings go up to the cloud. */
+export const VIEWER_WRITABLE = new Set<string>(['settings', 'audit', 'categories', 'products', 'variants', 'barcodes', 'rolls', 'stockMoves'])
 
 export const isShared = (tbl: string, key: unknown) => tbl !== 'settings' || SHARED_SETTINGS.includes(key as never)
 

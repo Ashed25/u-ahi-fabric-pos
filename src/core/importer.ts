@@ -68,6 +68,13 @@ function int(v: unknown): number | undefined {
   return /^\d+$/.test(s) ? Number(s) : undefined
 }
 
+/** product_id / variant_id: rows added on a laptop or phone have negative ids. */
+function idNum(v: unknown): number | undefined {
+  const s = str(v)
+  const n = int(s.replace(/^-/, ''))
+  return n && s.startsWith('-') ? -n : n
+}
+
 function kindOf(v: string): 'piece' | 'length' | undefined {
   const s = v.toLowerCase()
   if (['piece', 'pcs', 'ခု', 'ထည်'].includes(s)) return 'piece'
@@ -91,8 +98,8 @@ export function parseImport(rows: Record<string, unknown>[], units: Unit[]): { p
     const price = int(r.price_ks)
     const cost = str(r.cost_ks) === '' ? undefined : int(r.cost_ks)
     let barcode = myDigits(str(r.barcode))
-    let id = str(r.product_id) === '' ? undefined : int(r.product_id)
-    let variantId = str(r.variant_id) === '' ? undefined : int(r.variant_id)
+    let id = str(r.product_id) === '' ? undefined : idNum(r.product_id)
+    let variantId = str(r.variant_id) === '' ? undefined : idNum(r.variant_id)
     const wsPrice = str(r.wholesale_price_ks) === '' ? undefined : int(r.wholesale_price_ks)
     const wsMin = str(r.wholesale_min) === '' ? undefined : int(r.wholesale_min)
     if (str(r.product_id) !== '' && !id) return err(`product_id must be a number from the downloaded sheet (got "${str(r.product_id)}")`)

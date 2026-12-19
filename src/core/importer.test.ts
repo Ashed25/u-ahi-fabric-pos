@@ -61,6 +61,12 @@ describe('Excel update sheet', () => {
     expect(products[0].variants.map((v) => [v.id, v.size])).toEqual([[70, 'M'], [undefined, 'XL']])
     expect(products[1]).toMatchObject({ id: 8, kind: 'length', active: true })
   })
+  it('reads the negative ids of products added on a laptop or phone', () => {
+    const { products, errors } = parse([{ product_id: -123456789012345, variant_id: '-42', type: 'piece', name_my: 'A', price_ks: 1, size: 'M' }])
+    expect(errors).toEqual([])
+    expect(products[0]).toMatchObject({ id: -123456789012345 })
+    expect(products[0].variants[0].id).toBe(-42)
+  })
   it('reads stock_info for pieces only; empty keeps the stock, text is an error', () => {
     const { products, errors } = parse([
       { type: 'piece', name_my: 'A', price_ks: 1, size: 'M', stock_info: '၆' },

@@ -63,6 +63,16 @@ export const setDeviceRole = (r: typeof role) => {
   role = r
 }
 
+// Rows a laptop/phone adds get negative ids; the shop tablet counts 1, 2, 3…, so the two never clash.
+// -(random tag·10¹² + ms since 2026): unique on this device; another device needs the same tag and the same ms.
+// At most 15 digits, so the id survives a trip through Excel.
+const TAG = 100 + Math.floor(Math.random() * 900)
+let last = 0
+export function viewerId() {
+  last = Math.max(last + 1, Date.now() - Date.UTC(2026, 0, 1))
+  return -(TAG * 1e12 + last)
+}
+
 let installed = false
 /** Hook every synced table once at app start. */
 export function installSyncHooks() {
@@ -71,17 +81,20 @@ export function installSyncHooks() {
   for (const tbl of SYNCED) {
     const table = db.table(tbl)
     const guard = () => {
-      // A viewer (laptop) only mirrors the shop tablet: local changes would never reach the cloud.
-      if (role === 'viewer' && !VIEWER_WRITABLE.has(tbl)) throw new Error('This device only views data (cloud viewer). Make changes on the shop tablet.')
+      // A laptop/phone changes products and stock but never sells: sales, returns, lending and users stay on the shop tablet.
+      if (role === 'viewer' && !VIEWER_WRITABLE.has(tbl)) throw new Error('This device does not sell (cloud viewer). Sales, returns, lending and users are done on the shop tablet.')
     }
     const after = (trans: Transaction, key: unknown) => {
       if (isShared(tbl, key)) trans.on('complete', () => enqueue(tbl, key))
     }
+    const auto = table.schema.primKey.auto
     table.hook('creating', function (key, _obj, trans) {
       if (applying) return
       guard()
-      if (key !== undefined) after(trans, key)
+      if (key == null && auto && role === 'viewer') key = viewerId() // returned below: Dexie stores the row under it
+      if (key != null) after(trans, key)
       else this.onsuccess = (k) => after(trans, k)
+      return key
     })
     table.hook('updating', function (_mods, key, _obj, trans) {
       if (applying) return
