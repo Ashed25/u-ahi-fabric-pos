@@ -14,7 +14,7 @@ import { removeBarcode, saveProduct } from '../db/products'
 import { completeSale } from '../db/sales'
 import { db } from '../db/schema'
 import { getSetting, setSetting } from '../db/settings'
-import { becomePrimary, type CloudApi, eraseShopData, pull, push, queueEverything, restoreFromCloud } from './engine'
+import { becomePrimary, type CloudApi, eraseSales, eraseShopData, pull, push, queueEverything, restoreFromCloud } from './engine'
 import { installSyncHooks, queueSize, setDeviceRole } from './queue'
 import type { CloudRow } from './rows'
 
@@ -211,6 +211,22 @@ describe('cloud sync', () => {
     expect(await getSetting('barcodeSeq')).toBe(1) // never reused
     expect(await getSetting('cloudEmail')).toBe('shop@example.com')
     expect([...cloud.rows.values()].filter((r) => r.tbl !== '_meta' && !r.deleted)).toEqual([])
+  })
+
+  it('deleting sales records empties sales here and in the cloud, keeps products, stock and sale numbers', async () => {
+    const cloud = fakeCloud()
+    await shopTabletWithASale()
+    await push(cloud.api)
+
+    await eraseSales()
+    await push(cloud.api)
+    for (const t of ['sales', 'saleLines', 'payments'] as const) expect(await db.table(t).count()).toBe(0)
+    expect(await db.products.count()).toBe(1)
+    expect((await db.variants.toArray())[0].qty).toBe(4)
+    expect(await getSetting('saleSeq')).toBe(1)
+    const live = [...cloud.rows.values()].filter((r) => !r.deleted).map((r) => r.tbl)
+    expect(live).toContain('products')
+    expect(live.filter((t) => ['sales', 'saleLines', 'payments'].includes(t))).toEqual([])
   })
 
   it('a replacement tablet continues the numbers without gaps', async () => {

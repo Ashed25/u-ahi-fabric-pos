@@ -174,6 +174,22 @@ export async function eraseShopData() {
   })
 }
 
+/**
+ * Delete only the sales records: sales (with their debts), lines, payments, returns and held sales, here and in the cloud.
+ * Products, stock and stock history stay (other devices count stock from the moves); sale numbers keep counting,
+ * so a stock move's refId never points at a new, unrelated sale.
+ */
+export async function eraseSales() {
+  await requireRole('owner')
+  const SALES = ['sales', 'saleLines', 'payments', 'creditNotes', 'creditLines'] as const
+  for (const t of SALES) for (const k of (await db.table(t).toCollection().primaryKeys()) as unknown[]) enqueue(t, k)
+  await db.transaction('rw', [...SALES.map((t) => db.table(t)), db.parked], async () => {
+    for (const t of SALES) await db.table(t).clear()
+    await db.parked.clear()
+  })
+  await audit('sale.erase', 'sales')
+}
+
 /** Who is the shop tablet right now. */
 export const getPrimary = (api: CloudApi) => api.getMeta('primary')
 

@@ -6,7 +6,7 @@ import { Btn, Modal, Screen } from '../ui/kit'
 import { setSetting } from '../db/settings'
 import { useSettings } from '../db/useSettings'
 import { useSession } from '../session'
-import { eraseShopData } from '../sync/engine'
+import { eraseSales, eraseShopData } from '../sync/engine'
 import { syncNow } from '../sync/runner'
 
 export function Backup() {
@@ -16,6 +16,7 @@ export function Backup() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string }>()
   const [pending, setPending] = useState<{ file: File; products: number; sales: number }>()
   const [erasing, setErasing] = useState(false)
+  const [erasingSales, setErasingSales] = useState(false)
   const settings = useSettings()
   const { lock } = useSession()
 
@@ -80,6 +81,22 @@ export function Backup() {
     }
   }
 
+  async function doEraseSales() {
+    setBusy(true)
+    try {
+      const safety = await exportBackup()
+      download(safety.blob, safety.filename.replace('backup', 'before-erase-sales'))
+      await eraseSales()
+      await syncNow() // deleted sales are deleted in the cloud too; if offline, the next sync does it
+      setMsg({ ok: true, text: t('backup.eraseSalesDone') })
+    } catch (e) {
+      setMsg({ ok: false, text: String(e) })
+    } finally {
+      setErasingSales(false)
+      setBusy(false)
+    }
+  }
+
   return (
     <Screen title={t('backup.title')}>
       <div className="mx-auto max-w-2xl space-y-4">
@@ -94,9 +111,14 @@ export function Backup() {
         <p className="text-slate-600">{t('backup.laptopHint')}</p>
         {msg && <p className={`rounded-xl p-3 text-xl font-bold ${msg.ok ? 'bg-green-100' : 'bg-red-100'}`}>{msg.text}</p>}
         {settings?.deviceRole !== 'viewer' && (
-          <Btn variant="danger" className="mt-8 w-full py-4" disabled={busy} onClick={() => setErasing(true)}>
-            🗑 {t('backup.erase')}
-          </Btn>
+          <>
+            <Btn variant="danger" className="mt-8 w-full py-4" disabled={busy} onClick={() => setErasing(true)}>
+              🗑 {t('backup.erase')}
+            </Btn>
+            <Btn variant="danger" className="w-full py-4" disabled={busy} onClick={() => setErasingSales(true)}>
+              🧾 {t('backup.eraseSales')}
+            </Btn>
+          </>
         )}
       </div>
       {erasing && (
@@ -109,6 +131,21 @@ export function Backup() {
               {t('common.cancel')}
             </Btn>
             <Btn variant="danger" disabled={busy} onClick={doErase}>
+              {t('backup.eraseNow')}
+            </Btn>
+          </div>
+        </Modal>
+      )}
+      {erasingSales && (
+        <Modal onClose={() => setErasingSales(false)}>
+          <h2 className="mb-3 text-2xl font-bold text-red-800">{t('backup.eraseSalesTitle')}</h2>
+          <p className="mb-2 text-xl">{t('backup.eraseSalesBody')}</p>
+          <p className="mb-4 text-slate-600">{t('backup.eraseSafety')}</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Btn variant="plain" onClick={() => setErasingSales(false)}>
+              {t('common.cancel')}
+            </Btn>
+            <Btn variant="danger" disabled={busy} onClick={doEraseSales}>
               {t('backup.eraseNow')}
             </Btn>
           </div>
