@@ -24,6 +24,14 @@ describe('products & barcodes', () => {
     expect(codes.find((b) => b.productId === fid)?.variantId).toBeUndefined()
   })
 
+  it('a new size saved with a count is received stock; re-saving adds nothing', async () => {
+    const pid = await saveProduct(shirt, [{ productId: 0, size: 'M', qty: 6 }, { productId: 0, size: 'L', qty: 0 }])
+    const vs = await db.variants.where('productId').equals(pid).toArray()
+    await saveProduct((await db.products.get(pid))!, vs)
+    const moves = await db.stockMoves.toArray()
+    expect(moves).toMatchObject([{ reason: 'receive', productId: pid, variantId: vs[0].id, deltaQty: 6 }])
+  })
+
   it('re-saving does not add barcodes; removed numbers are never reused', async () => {
     const pid = await saveProduct(shirt, [{ productId: 0, size: 'M', qty: 0 }])
     const p = (await db.products.get(pid))!

@@ -5,7 +5,7 @@ import { type Barcode, type Product, type Variant, db } from './schema'
 import { getSetting, setSetting } from './settings'
 import { currentUserId, requireRole } from './users'
 
-const WRITE_TABLES = () => [db.products, db.variants, db.barcodes, db.settings, db.audit, db.categories]
+const WRITE_TABLES = () => [db.products, db.variants, db.barcodes, db.settings, db.audit, db.categories, db.stockMoves]
 
 /** Next in-store EAN-13. Must run inside a transaction that includes settings + barcodes. Never reuses a number. */
 async function nextInternalCode(): Promise<string> {
@@ -57,7 +57,14 @@ async function saveInTx(p: Product, variants: Variant[]): Promise<number> {
       await db.barcodes.where('variantId').equals(v.id!).delete()
       await db.variants.delete(v.id!)
     }
-    for (const v of variants) await db.variants.put({ ...v, productId: id })
+    for (const v of variants) {
+      const vid = (await db.variants.put({ ...v, productId: id })) as number
+      // A new size typed with a count is stock coming in; existing sizes change stock only on the stock screen.
+      if (!v.id && v.qty > 0) {
+        await db.stockMoves.add({ at: Date.now(), userId: currentUserId(), reason: 'receive', productId: id, variantId: vid, deltaQty: v.qty })
+        await audit('stock.receivePieces', `variant:${vid}`, { qty: 0 }, { qty: v.qty })
+      }
+    }
   }
   await ensureBarcodes({ ...p, id })
   await audit(before ? 'product.update' : 'product.create', `product:${id}`, before, { ...p, id })

@@ -5,6 +5,7 @@ import { type EnteredLength, formatEntered, formatInches } from '../core/length'
 import { perYard } from '../core/pricing'
 import { DEFAULT_QUICK_CUTS, deleteProduct, removeBarcode, saveProduct } from '../db/products'
 import { getSetting } from '../db/settings'
+import { receiveRoll } from '../db/stock'
 import { type Barcode, type Product, type Variant, db } from '../db/schema'
 import { atLeast } from '../db/users'
 import { useSettings } from '../db/useSettings'
@@ -13,6 +14,7 @@ import { BarcodeSvg } from '../ui/BarcodeSvg'
 import { unitName } from '../ui/format'
 import { LengthBuilder } from '../ui/LengthBuilder'
 import { ScanAssign } from '../ui/ScanAssign'
+import { YardsInches } from '../ui/YardsInches'
 import { Btn, Field, Modal, Screen, inputCls, toInt } from '../ui/kit'
 import { Photo, resizePhoto } from '../ui/photo'
 import { go } from '../ui/router'
@@ -57,6 +59,7 @@ export function ProductEdit({ id }: { id?: number }) {
   const [cutDraft, setCutDraft] = useState<EnteredLength>()
   const [assignFor, setAssignFor] = useState<{ variantId?: number }>()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [rollTenths, setRollTenths] = useState<number>() // new fabric: first roll, optional
   const fileRef = useRef<HTMLInputElement>(null)
 
   // Load once per id (not live), so background changes never wipe what the owner is typing.
@@ -118,6 +121,7 @@ export function ProductEdit({ id }: { id?: number }) {
     try {
       const vs = variants.map((v, i) => ({ ...v, size: v.size?.trim() || undefined, colour: v.colour?.trim() || undefined, priceKs: vp[i] }))
       const newId = await saveProduct(out, vs)
+      if (isNew && out.kind === 'length' && rollTenths) await receiveRoll(newId, rollTenths)
       if (isNew) go(`#/products/${newId}`)
       else go('#/products')
     } catch (e) {
@@ -160,6 +164,7 @@ export function ProductEdit({ id }: { id?: number }) {
                   setP({ ...blank(k), nameMy: p.nameMy, nameEn: p.nameEn, categoryId: p.categoryId, photo: p.photo })
                   setVariants(k === 'piece' ? [{ productId: 0, qty: 0 }] : [])
                   setVPrices(k === 'piece' ? [''] : [])
+                  setRollTenths(undefined) // the roll field starts empty again
                 }}
               >
                 {t(k === 'piece' ? 'product.soldByPiece' : 'product.soldByLength')}
@@ -261,6 +266,11 @@ export function ProductEdit({ id }: { id?: number }) {
             <Field label={t('product.lowStockYards')}>
               <input className={inputCls} inputMode="numeric" value={low} onChange={(e) => setLow(e.target.value)} />
             </Field>
+            {isNew && (
+              <Field label={t('stock.rollLength')}>
+                <YardsInches units={settings.units} onChange={setRollTenths} />
+              </Field>
+            )}
             {!isNew && <Section title={t('barcode.title')}>{barcodeList()}</Section>}
           </>
         )}
@@ -291,7 +301,19 @@ export function ProductEdit({ id }: { id?: number }) {
                     </Field>
                   </div>
                   <div className="mt-2 flex items-center justify-between">
-                    <span className="text-slate-600">{t('product.inStock', { count: v.qty })}</span>
+                    {v.id == null ? (
+                      <Field label={t('stock.howManyIn')}>
+                        <input
+                          className={`${inputCls} max-w-40`}
+                          inputMode="numeric"
+                          value={v.qty || ''}
+                          onChange={(e) => setVariants(variants.map((x, j) => (j === i ? { ...x, qty: toInt(e.target.value) ?? 0 } : x)))}
+                          data-testid="new-qty"
+                        />
+                      </Field>
+                    ) : (
+                      <span className="text-slate-600">{t('product.inStock', { count: v.qty })}</span>
+                    )}
                     {variants.length > 1 && (
                       <Btn
                         variant="plain"
