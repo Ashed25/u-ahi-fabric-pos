@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { type EnteredLength, formatEntered, formatInches } from '../core/length'
 import { perYard } from '../core/pricing'
-import { DEFAULT_QUICK_CUTS, deleteProduct, removeBarcode, saveProduct } from '../db/products'
+import { DEFAULT_QUICK_CUTS, DEFAULT_STOCK, deleteProduct, removeBarcode, saveProduct } from '../db/products'
 import { getSetting } from '../db/settings'
 import { receiveRoll } from '../db/stock'
 import { type Barcode, type Product, type Variant, db } from '../db/schema'
@@ -69,7 +69,7 @@ export function ProductEdit({ id }: { id?: number }) {
       const found = id ? await db.products.get(id) : blank('piece')
       // Fabric is priced per yard only: an older per-taung (etc.) fabric opens converted and is saved per yard.
       const prod = found?.kind === 'length' ? { ...found, ...perYard(found, await getSetting('units')) } : found
-      const vs = id ? await db.variants.where('productId').equals(id).toArray() : [{ productId: 0, qty: 0 }]
+      const vs = id ? await db.variants.where('productId').equals(id).toArray() : [{ productId: 0, qty: NaN }]
       if (cancelled || !prod) return
       setP(prod)
       setVariants(vs)
@@ -119,7 +119,8 @@ export function ProductEdit({ id }: { id?: number }) {
     }
     setSaving(true)
     try {
-      const vs = variants.map((v, i) => ({ ...v, size: v.size?.trim() || undefined, colour: v.colour?.trim() || undefined, priceKs: vp[i] }))
+      // NaN = a new size whose stock box was left empty
+      const vs = variants.map((v, i) => ({ ...v, qty: Number.isNaN(v.qty) ? DEFAULT_STOCK : v.qty, size: v.size?.trim() || undefined, colour: v.colour?.trim() || undefined, priceKs: vp[i] }))
       const newId = await saveProduct(out, vs)
       if (isNew && out.kind === 'length' && rollTenths) await receiveRoll(newId, rollTenths)
       if (isNew) go(`#/products/${newId}`)
@@ -162,7 +163,7 @@ export function ProductEdit({ id }: { id?: number }) {
                 className="py-4"
                 onClick={() => {
                   setP({ ...blank(k), nameMy: p.nameMy, nameEn: p.nameEn, categoryId: p.categoryId, photo: p.photo })
-                  setVariants(k === 'piece' ? [{ productId: 0, qty: 0 }] : [])
+                  setVariants(k === 'piece' ? [{ productId: 0, qty: NaN }] : [])
                   setVPrices(k === 'piece' ? [''] : [])
                   setRollTenths(undefined) // the roll field starts empty again
                 }}
@@ -306,8 +307,9 @@ export function ProductEdit({ id }: { id?: number }) {
                         <input
                           className={`${inputCls} max-w-40`}
                           inputMode="numeric"
-                          value={v.qty || ''}
-                          onChange={(e) => setVariants(variants.map((x, j) => (j === i ? { ...x, qty: toInt(e.target.value) ?? 0 } : x)))}
+                          placeholder={String(DEFAULT_STOCK)}
+                          value={Number.isNaN(v.qty) ? '' : v.qty}
+                          onChange={(e) => setVariants(variants.map((x, j) => (j === i ? { ...x, qty: toInt(e.target.value) ?? NaN } : x)))}
                           data-testid="new-qty"
                         />
                       </Field>
@@ -332,7 +334,7 @@ export function ProductEdit({ id }: { id?: number }) {
               <Btn
                 variant="plain"
                 onClick={() => {
-                  setVariants([...variants, { productId: p.id ?? 0, qty: 0 }])
+                  setVariants([...variants, { productId: p.id ?? 0, qty: NaN }])
                   setVPrices([...vPrices, ''])
                 }}
               >

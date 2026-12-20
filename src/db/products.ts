@@ -5,7 +5,10 @@ import { type Barcode, type Product, type Variant, db } from './schema'
 import { getSetting, setSetting } from './settings'
 import { currentUserId, requireRole } from './users'
 
-const WRITE_TABLES = () => [db.products, db.variants, db.barcodes, db.settings, db.audit, db.categories, db.stockMoves]
+/** Stock a new size gets when none is typed: uncounted items stay above 0 after sales, so a downloaded sheet uploads again. */
+export const DEFAULT_STOCK = 999
+
+const WRITE_TABLES =() => [db.products, db.variants, db.barcodes, db.settings, db.audit, db.categories, db.stockMoves]
 
 /** Next in-store EAN-13. Must run inside a transaction that includes settings + barcodes. Never reuses a number. */
 async function nextInternalCode(): Promise<string> {
@@ -209,7 +212,7 @@ export async function importProducts(items: ParsedProduct[], removeMissing = fal
         const old = v.id ? await db.variants.get(v.id) : undefined
         if (v.id && old?.productId !== id) throw new Error(`variant_id ${v.id} does not belong to ${it.nameMy}`)
         const was = old?.qty ?? 0
-        const qty = v.qty ?? was
+        const qty = v.qty ?? (old ? was : DEFAULT_STOCK)
         const vid = (await db.variants.put({ ...(old ?? { productId: id }), qty, size: v.size, colour: v.colour, priceKs: v.priceKs })) as number
         if (qty !== was) {
           await db.stockMoves.add({ at: Date.now(), userId: currentUserId(), reason: 'adjust', note: 'Excel', productId: id, variantId: vid, deltaQty: qty - was })

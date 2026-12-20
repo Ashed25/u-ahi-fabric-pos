@@ -76,13 +76,13 @@ describe('products & barcodes', () => {
     expect(await db.products.count()).toBe(1)
   })
 
-  it('import sets stock_info counts with a stock move; empty keeps the count', async () => {
+  it('import sets stock_info counts with a stock move; empty keeps the count (a new size starts at 999)', async () => {
     await importProducts([{ kind: 'piece', nameMy: 'Y', nameEn: '', active: true, category: '', priceKs: 1000, variants: [{ size: 'M', qty: 6 }, { size: 'L' }] }])
     const [m, l] = await db.variants.orderBy('id').toArray()
-    expect([m.qty, l.qty]).toEqual([6, 0])
+    expect([m.qty, l.qty]).toEqual([6, 999])
     await importProducts([{ id: m.productId, kind: 'piece', nameMy: 'Y', nameEn: '', active: true, category: '', priceKs: 1000, variants: [{ id: m.id, size: 'M', qty: 4 }, { id: l.id, size: 'L' }] }])
-    expect((await db.variants.orderBy('id').toArray()).map((v) => v.qty)).toEqual([4, 0])
-    expect((await db.stockMoves.toArray()).map((s) => s.deltaQty)).toEqual([6, -2])
+    expect((await db.variants.orderBy('id').toArray()).map((v) => v.qty)).toEqual([4, 999])
+    expect((await db.stockMoves.toArray()).map((s) => s.deltaQty)).toEqual([6, 999, -2])
   })
 
   it('import creates categories and barcodes', async () => {
@@ -130,7 +130,7 @@ describe('Excel update', () => {
     expect(r).toEqual({ added: 1, updated: 1, removed: 0, hidden: 0 })
     expect(await db.products.get(pid)).toMatchObject({ nameMy: 'ရှပ် ၂', priceKs: 16000, wholesalePriceKs: 13000, wholesaleMin: 10 })
     const vs = await db.variants.where('productId').equals(pid).toArray()
-    expect(vs.map((v) => [v.size, v.qty])).toEqual([['M', 4], ['XL', 0]])
+    expect(vs.map((v) => [v.size, v.qty])).toEqual([['M', 4], ['XL', 999]]) // a new size with no stock_info gets the default
     expect((await findByBarcode('55556666'))?.variant?.size).toBe('XL')
     expect((await db.products.where('kind').equals('length').first())?.active).toBe(false)
 

@@ -50,7 +50,7 @@ const HELP = [
   ['cost_ks', 'အရင်း (ကျပ်) — မထည့်လည်းရ', 'Cost (Ks) — optional'],
   ['barcode', 'ရှိပြီးသား ဘားကုဒ် — မထည့်ရင် အလိုအလျောက် ထုတ်ပေးမည်။ ဘားကုဒ် ဖယ်ရှားခြင်းကို app ထဲတွင် လုပ်ပါ', 'Existing barcode — leave empty to generate one. A new code is added; removing barcodes is done in the app'],
   ['active', 'ရောင်း = ရောင်းမည် / မရောင်း = ဖျောက်ထားမည် (အလွတ် = ရောင်း)', 'ရောင်း = for sale / မရောင်း = hidden (empty = for sale). yes / no also work'],
-  [STOCK_COL, 'လက်ကျန် — ခု: အရေအတွက် ပြင်ရင် တင်သောအခါ app ထဲ လက်ကျန် ပြောင်းမည် (အလွတ် = မပြောင်း)။ အလျား: ကြည့်ရန်သာ (ပိတ်လိပ်ကို app ထဲတွင် ထည့်ပါ)', 'Stock left — piece: change the number and uploading sets the stock in the app (empty = no change). Fabric: for reference only (add rolls in the app)'],
+  [STOCK_COL, 'လက်ကျန် — ခု: အရေအတွက် ပြင်ရင် တင်သောအခါ app ထဲ လက်ကျန် ပြောင်းမည် (အလွတ် = မပြောင်း၊ ပစ္စည်းအသစ် အလွတ် = 999)။ အလျား: ကြည့်ရန်သာ (ပိတ်လိပ်ကို app ထဲတွင် ထည့်ပါ)', 'Stock left — piece: change the number and uploading sets the stock in the app (empty = no change; a new item left empty gets 999). Fabric: for reference only (add rolls in the app)'],
   ['', 'ဒေါင်းထားသော ဖိုင်ဟောင်း တင်ရင် ရောင်းပြီးသမျှ လက်ကျန် ပြန်တက်သွားနိုင်သည် — တင်ခါနီး ပြောင်းမည့် လက်ကျန် စာရင်းကို စစ်ပါ', 'An old downloaded file can undo sales made since — check the stock change list before saving'],
   ['', 'အရွယ်/အရောင် များရင် တစ်ကြောင်းစီ ရေးပါ (အမည်တူ၊ အမျိုးအစားတူ)', 'One row per size/colour (same name and category)'],
   ['', 'အကြောင်း ဖျက်လိုက်ရင် ထိုပစ္စည်း/အရွယ်ကို app မှ ဖျက်မည် (တင်ခါနီး စာရင်း ပြမည်)။ ရောင်းဖူးသော ပစ္စည်းကို မရောင်း အဖြစ် ဖျောက်ထားမည်', 'Deleting a row deletes that product or size from the app (you see the list before it happens). A product that was ever sold is hidden (မရောင်း) instead'],
@@ -105,7 +105,7 @@ export async function buildBook(rows: Row[], lists: { categories: string[] }, he
   check('width_inches', 'အလျား သာ — စာရင်းမှ ရွေး၊ သို့ ရိုက်ထည့်ပါ', { ...list(3), errorStyle: 'information', error: 'အနံ အသစ်' })
   check('active', 'ရောင်း / မရောင်း (အလွတ် = ရောင်း)', list(2))
   check('barcode', 'ရှိပြီးသား ဘားကုဒ် — မထည့်ရင် app က ထုတ်ပေးမည်', {})
-  check(STOCK_COL, 'ခု: လက်ကျန် အရေအတွက် (အလွတ် = မပြောင်း) / အလျား: ကြည့်ရန်သာ', { ...whole(0), errorStyle: 'information', error: 'ဂဏန်းသာ — အလျား ဆိုရင် app က မဖတ်ပါ' })
+  check(STOCK_COL, 'ခု: လက်ကျန် အရေအတွက် (အလွတ် = မပြောင်း၊ အသစ် = 999) / အလျား: ကြည့်ရန်သာ', { ...whole(0), errorStyle: 'information', error: 'ဂဏန်းသာ — အလျား ဆိုရင် app က မဖတ်ပါ' })
   for (const c of APP_COLS) check(c, 'app က ဖြည့်သည် — မပြင်ပါနှင့်', { type: 'custom', formulae: ['FALSE'] })
 
   const t = `$${letter('type')}2`
