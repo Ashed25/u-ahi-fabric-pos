@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
-import { type EnteredLength, formatEntered, formatInches } from '../core/length'
+import { type EnteredLength, formatInches, quickCutName } from '../core/length'
 import { perYard } from '../core/pricing'
 import { DEFAULT_QUICK_CUTS, DEFAULT_STOCK, deleteProduct, removeBarcode, saveProduct } from '../db/products'
 import { getSetting } from '../db/settings'
@@ -249,7 +249,7 @@ export function ProductEdit({ id }: { id?: number }) {
               <div className="flex flex-wrap gap-2">
                 {(p.quickCuts ?? []).map((c, i) => (
                   <span key={i} className="flex items-center gap-2 rounded-xl bg-slate-100 py-1 pl-4 pr-1 text-xl">
-                    {formatEntered(c, settings.units, lang)}
+                    {quickCutName(c, settings.units, lang)}
                     <button
                       aria-label={t('common.remove')}
                       className="min-h-12 w-12 rounded-lg text-red-700"

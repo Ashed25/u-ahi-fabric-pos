@@ -31,7 +31,7 @@ Shop name / logo: `[SHOP NAME]` — placeholder; make it a setting, logo file at
 | ကိုက် | gaik / yard | 36 |
 | တောင် | taung (cubit) | 18 |
 | ထွာ | htwa (span) | 9 |
-| မိုက် | maik (fist) | 4.4 |
+| မိုက် | maik (fist) | 4.5 (⅛ ကိုက်) |
 | လက်မ | inch | 1 |
 | လက်မဝက် | half inch | 0.5 |
 

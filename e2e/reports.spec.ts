@@ -13,7 +13,7 @@ test('month report: sales, profit from costs, Excel export; CT warning and CT re
   await expect(page.getByTestId('scan-area')).toBeVisible()
   await scan(page, '2000000000015')
   await scan(page, '2000000000114')
-  await page.getByRole('button', { name: '1 ကိုက် 1 တောင်' }).click()
+  await page.getByRole('button', { name: '3တောင်', exact: true }).click()
   await page.getByRole('button', { name: 'အိုကေ' }).click()
   await page.getByRole('button', { name: 'ငွေရှင်းရန်' }).click()
   await page.getByRole('button', { name: 'ကွက်တိ' }).click()

@@ -273,10 +273,22 @@ async function linkCode(code: string, productId: number, variantId?: number) {
   await db.barcodes.add({ code, productId, variantId, source: 'assigned', createdAt: Date.now() })
 }
 
+// The shop's usual cuts (owner, 2026-12-22); the buttons say them as QUICK_CUT_NAMES in core/length.ts.
 export const DEFAULT_QUICK_CUTS = [
-  [{ unit: 'taung', count: 1 }],
-  [{ unit: 'gaik', count: 1 }],
-  [{ unit: 'gaik', count: 1 }, { unit: 'taung', count: 1 }],
-  [{ unit: 'gaik', count: 2 }],
-  [{ unit: 'gaik', count: 3 }],
+  [{ unit: 'taung', count: 2 }, { unit: 'htwa', count: 1 }], // 2တောင့်ထွာ
+  [{ unit: 'taung', count: 2 }, { unit: 'htwa', count: 1 }, { unit: 'maik', count: 1 }], // 3တောင် မိုက်လျော့
+  [{ unit: 'taung', count: 3 }], // 3တောင်
+  [{ unit: 'taung', count: 3 }, { unit: 'maik', count: 1 }], // 3တောင့် 1မိုက်
+  [{ unit: 'taung', count: 3 }, { unit: 'htwa', count: 1 }], // 3တောင့်ထွာ
+  [{ unit: 'gaik', count: 1 }, { unit: 'taung', count: 1 }, { unit: 'htwa', count: 1 }, { unit: 'maik', count: 1 }], // 2ကိုက်မိုက်လျော့
+  [{ unit: 'taung', count: 4 }, { unit: 'maik', count: 1 }], // 4တောင့်1မိုက်
+  [{ unit: 'taung', count: 4 }, { unit: 'htwa', count: 1 }], // 4တောင့်ထွာ
 ]
+
+/** Once per device: every fabric gets the new quick cuts in place of the old ones (owner, 2026-12-22). Synced like any edit. */
+export async function replaceQuickCutsOnce() {
+  const KEY = 'u-ahi-quick-cuts-2026-12-22'
+  if (localStorage.getItem(KEY)) return
+  await db.products.where('kind').equals('length').modify({ quickCuts: DEFAULT_QUICK_CUTS, updatedAt: Date.now() })
+  localStorage.setItem(KEY, '1')
+}

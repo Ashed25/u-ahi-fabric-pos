@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { dateKey, dayBounds, timeText } from '../core/fy'
-import { formatEntered, formatInches } from '../core/length'
+import { formatEntered } from '../core/length'
 import { formatKs } from '../core/money'
 import { saleDetail } from '../db/sales'
 import { type Sale, db } from '../db/schema'
@@ -121,7 +121,7 @@ export function SaleView({ id }: { id: string }) {
                 <span className="block text-lg text-slate-700">
                   {l.kind === 'length' ? (
                     <>
-                      {formatEntered(l.entered ?? [], settings.units, lang)} <span className="text-base">({formatInches(l.lengthTenths ?? 0)}")</span> @ {formatKs(l.unitPriceKs)}/
+                      {formatEntered(l.entered ?? [], settings.units, lang)} @ {formatKs(l.unitPriceKs)}/
                       {unitName(settings.units, l.pricingUnit ?? 'gaik', lang)}
                       {(l.remnantPct || l.wholeRemnant) && <span className="ml-2 text-amber-700">✂ {l.remnantPct ? `−${l.remnantPct}%` : t('stock.remnant')}</span>}
                     </>

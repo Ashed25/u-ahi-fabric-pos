@@ -24,7 +24,7 @@ test('sell one shirt + one fabric cut, pay cash, see it in history', async ({ pa
   await expect(page.getByTestId('length-price')).toContainText('17,000')
   await page.getByRole('button', { name: 'အိုကေ' }).click()
   await expect(page.getByTestId('cart')).toContainText('2 ကိုက် 1 မိုက်')
-  await expect(page.getByTestId('cart')).toContainText('(76.4")')
+  await expect(page.getByTestId('cart')).not.toContainText('"')
   await expect(page.getByTestId('total')).toHaveText('32,000')
 
   // Pay with two 20,000 notes -> 8,000 change
@@ -47,11 +47,11 @@ test('sell one shirt + one fabric cut, pay cash, see it in history', async ({ pa
   await expect(page.getByText(/ငွေသား/)).toBeVisible()
 })
 
-test('mixed units stay as entered; remove last; unknown barcode; split payment', async ({ page }) => {
+test('lengths shown the market way; remove last; unknown barcode; split payment', async ({ page }) => {
   await scan(page, SILK)
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: /^\+ တောင်/ }).click()
   await page.getByRole('button', { name: 'အိုကေ' }).click()
-  await expect(page.getByTestId('cart')).toContainText('3 တောင်')
+  await expect(page.getByTestId('cart')).toContainText('1 ကိုက် 1 တောင်')
   await expect(page.getByTestId('total')).toHaveText('12,000')
 
   await scan(page, SHIRT_M)

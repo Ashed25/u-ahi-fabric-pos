@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { looksLikeMisread } from '../../core/barcode'
 import { addPiece, applyWholesale, type CartLine, cartTotals, type LengthLine, lineTotal, removeLast, setQty } from '../../core/cart'
 import { timeText } from '../../core/fy'
-import { formatEntered, formatInches } from '../../core/length'
+import { formatEntered } from '../../core/length'
 import { formatKs } from '../../core/money'
 import { assignBarcode, findByBarcode } from '../../db/products'
 import { completeSale, parkSale, resumeParked, type SaleOptions } from '../../db/sales'
@@ -276,8 +276,8 @@ function SellScreen({ settings }: { settings: Settings }) {
           </div>
           <ul className="mx-3 mb-3 flex-1 divide-y divide-slate-100 overflow-auto rounded-xl bg-white shadow-sm empty:shadow-none" data-testid="cart">
             {shown.map((l) => (
-              <li key={l.key}>
-                <button className="flex w-full items-center gap-3 px-3 py-2 text-left active:bg-slate-50" onClick={() => setEditKey(l.key)}>
+              <li key={l.key} className="flex items-center">
+                <button className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left active:bg-slate-50" onClick={() => setEditKey(l.key)}>
                   <Photo blob={photos?.get(l.productId)} className="h-12 w-12 shrink-0 rounded-lg lg:h-14 lg:w-14" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-lg font-bold">{l.nameMy}</span>
@@ -289,7 +289,7 @@ function SellScreen({ settings }: { settings: Settings }) {
                       </span>
                     ) : (
                       <span className="block text-base text-slate-600">
-                        <b>{formatEntered(l.entered, settings.units, lang)}</b> <span className="text-sm">({formatInches(l.lengthTenths)}")</span>
+                        <b>{formatEntered(l.entered, settings.units, lang)}</b> {(l.qty ?? 1) > 1 && <b>× {l.qty}</b>}
                         {(l.remnantPct || l.wholeRemnant) && <span className="ml-2 text-amber-700">✂ {l.remnantPct ? `−${l.remnantPct}%` : t('stock.remnant')}</span>}
                         {l.wholesale && <span className="ml-2 text-indigo-700">{t('wholesale.tag')}</span>}
                         {l.reseller && <span className="ml-2 text-indigo-700">{t('reseller.tag')}</span>}
@@ -298,6 +298,26 @@ function SellScreen({ settings }: { settings: Settings }) {
                   </span>
                   <span className="text-xl font-bold tabular-nums">{formatKs(lineTotal(l))}</span>
                 </button>
+                {/* − / + right on the row: one more or one less, pieces and cuts alike (a whole remnant can't be doubled). */}
+                <span className="flex shrink-0 items-center gap-1 pr-2">
+                  <Btn
+                    variant="plain"
+                    className="min-h-12 w-12 px-0 text-3xl"
+                    aria-label="−"
+                    onClick={() => setLines((ls) => setQty(ls, l.key, (l.qty ?? 1) - 1))}
+                  >
+                    −
+                  </Btn>
+                  <Btn
+                    variant="plain"
+                    className="min-h-12 w-12 px-0 text-3xl"
+                    aria-label="+"
+                    disabled={l.kind === 'length' && l.wholeRemnant}
+                    onClick={() => setLines((ls) => setQty(ls, l.key, (l.qty ?? 1) + 1))}
+                  >
+                    +
+                  </Btn>
+                </span>
               </li>
             ))}
           </ul>
@@ -394,7 +414,7 @@ function SellScreen({ settings }: { settings: Settings }) {
           initialRollId={cutFor.edit?.rollId}
           onCancel={() => setCutFor(undefined)}
           onOk={(entered, roll, whole) => {
-            const line = lengthLine(t, cutFor.product, entered, settings, cutFor.edit?.key, roll, whole)
+            const line = { ...lengthLine(t, cutFor.product, entered, settings, cutFor.edit?.key, roll, whole), qty: whole ? undefined : cutFor.edit?.qty }
             setLines((ls) => (cutFor.edit ? ls.map((l) => (l.key === line.key ? line : l)) : [...ls, line]))
             say({ ok: true, text: `${cutFor.product.nameMy} ${formatEntered(entered, settings.units, lang)}` })
             setCutFor(undefined)

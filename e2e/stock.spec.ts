@@ -16,13 +16,13 @@ test('sell from the open roll, a % remnant and a whole remnant; stock follows', 
   // Silk: two rolls, the open (shorter) one is chosen by default
   await scan(page, SILK)
   await expect(page.getByRole('button', { name: /လိပ် #2: 12 ကိုက် 1 တောင်/ })).toHaveClass(/bg-blue-800/)
-  await page.getByRole('button', { name: '1 ကိုက်', exact: true }).click()
+  await page.getByRole('button', { name: /^\+ ကိုက်/ }).click()
   await page.getByRole('button', { name: 'အိုကေ' }).click()
 
   // Lace remnant at 30% off: 1 တောင် = 4,000 -> 2,800
   await scan(page, LACE)
   await page.getByRole('button', { name: /✂ အစ/ }).click()
-  await page.getByRole('button', { name: '1 တောင်', exact: true }).click()
+  await page.getByRole('button', { name: /^\+ တောင်/ }).click()
   await expect(page.getByTestId('length-price')).toContainText('2,800')
   await page.getByRole('button', { name: 'အိုကေ' }).click()
   await expect(page.getByTestId('cart')).toContainText('−30%')
@@ -36,7 +36,7 @@ test('sell from the open roll, a % remnant and a whole remnant; stock follows', 
   // Stock: silk open roll is now 11 ကိုက် 1 တောင်
   await nav(page, '#/stock')
   await page.getByRole('button', { name: /ပိုးထည် အပြာ/ }).click()
-  await expect(page.getByText('11 ကိုက် 1 တောင် (414")')).toBeVisible()
+  await expect(page.getByText('11 ကိုက် 1 တောင်', { exact: true })).toBeVisible()
   await expect(page.getByText('ရောင်း', { exact: true })).toBeVisible()
 
   // Printed cotton: short roll is offered as a remnant; sell it whole for 1,500
@@ -55,7 +55,7 @@ test('sell from the open roll, a % remnant and a whole remnant; stock follows', 
   await page.getByRole('button', { name: /အစ အကုန်ယူ — 1,500/ }).click()
   await expect(page.getByTestId('length-price')).toContainText('1,500')
   await page.getByRole('button', { name: 'အိုကေ' }).click()
-  await expect(page.getByTestId('cart')).toContainText('1 တောင် (18")') // whole remnant: shown largest-unit-first
+  await expect(page.getByTestId('cart')).toContainText('1 တောင်') // whole remnant: shown largest-unit-first
   await page.getByRole('button', { name: 'ငွေရှင်းရန်' }).click()
   await page.getByRole('button', { name: 'ကွက်တိ' }).click()
   await page.getByRole('button', { name: /ပြီးပြီ/ }).click()

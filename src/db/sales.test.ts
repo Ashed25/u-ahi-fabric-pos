@@ -39,6 +39,13 @@ describe('completeSale', () => {
     expect(await db.stockMoves.count()).toBe(4)
   })
 
+  it('a fabric line × 3 is saved as 3 cuts off the roll', async () => {
+    const { rid, lines } = await setup()
+    await completeSale([{ ...lines[1], qty: 3 } as CartLine], [{ method: 'cash', amountKs: 36000 }])
+    expect(await db.saleLines.count()).toBe(3)
+    expect((await db.rolls.get(rid))!.remainingTenths).toBe(18000 - 3 * 540)
+  })
+
   it('reseller prices only for the owner; lines remember the reseller price and the owner', async () => {
     const { lines } = await setup()
     await db.products.update(lines[0].productId, { owner: 'Ma' })

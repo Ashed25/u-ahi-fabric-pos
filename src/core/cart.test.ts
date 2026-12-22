@@ -32,6 +32,14 @@ describe('cart', () => {
     expect(setQty(c, c[0].key, 0)).toEqual([])
   })
 
+  it('fabric cut × 3: total, wholesale amount and remove last count every cut', () => {
+    const c = setQty([silk], 'f1', 3)
+    expect(cartTotals(c, NO_CT).subtotalKs).toBe(51000)
+    expect(applyWholesale([{ ...c[0], wholesaleKs: 7000, wholesaleMin: 2000 }], 100, 'nearest')[0].wholesale).toBe(true) // 3 × 764 ≥ 2000
+    expect(removeLast(c)[0]).toMatchObject({ qty: 2 })
+    expect(setQty(c, 'f1', 0)).toEqual([])
+  })
+
   it('totals one shirt + one fabric cut', () => {
     const c = [...addPiece([], shirt), silk]
     expect(cartTotals(c, NO_CT)).toEqual({ subtotalKs: 32000, discountKs: 0, ctKs: 0, totalKs: 32000 })

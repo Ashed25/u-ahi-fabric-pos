@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
-import { addUnit, breakdown, type EnteredLength, formatEntered, formatInches, formatLargestFirst } from '../../core/length'
+import { breakdown, type EnteredLength, formatInches, formatLargestFirst, quickCutName } from '../../core/length'
 import { formatKs } from '../../core/money'
 import { defaultRoll, sellableRolls } from '../../core/stock'
 import { type Product, type Roll, db } from '../../db/schema'
 import type { Settings } from '../../db/settings'
 import { LengthBuilder } from '../../ui/LengthBuilder'
 import { priceText } from '../../ui/format'
-import { Btn, toInt } from '../../ui/kit'
+import { Btn } from '../../ui/kit'
 import { Photo } from '../../ui/photo'
 import { useScanner } from '../../ui/useScanner'
 import { lengthPrice } from './lines'
@@ -33,7 +33,6 @@ export function LengthEntry({
   const lang = i18n.language === 'en' ? 'en' : 'my'
   const [entered, setEnteredRaw] = useState<EnteredLength>(initial)
   const [whole, setWhole] = useState(false)
-  const [inches, setInches] = useState('')
   const [rollId, setRollId] = useState<number | undefined>(initialRollId)
   useScanner(null) // a stray scan must not add another item while cutting
 
@@ -52,18 +51,6 @@ export function LengthEntry({
   const tooLong = roll != null && lengthTenths > roll.remainingTenths
   const fmt = (tenths: number) => formatLargestFirst(tenths, settings.units, lang)
 
-  function addInches() {
-    // "12" or "12.5": whole inches plus an optional half inch, kept as the seller typed it.
-    const m = /^(\d*)(\.5)?$/.exec(inches.trim().replace(/[၀-၉]/g, (d) => String(d.charCodeAt(0) - 0x1040)))
-    if (!m || inches.trim() === '') return
-    let e = entered
-    const wholeInches = toInt(m[1] || '0') ?? 0
-    if (wholeInches) e = addUnit(e, 'inch', wholeInches)
-    if (m[2]) e = addUnit(e, 'halfinch', 1)
-    setEntered(e)
-    setInches('')
-  }
-
   return (
     <div className="fixed inset-0 z-40 overflow-auto bg-white">
       <div className="mx-auto flex max-w-5xl flex-col gap-3 p-3 sm:p-4">
@@ -77,7 +64,7 @@ export function LengthEntry({
             </p>
             {roll && rolls!.length === 1 && (
               <p className="text-base">
-                {t('sell.rollLeft')}: <b>{fmt(roll.remainingTenths)}</b> <span className="text-base text-slate-600">({formatInches(roll.remainingTenths)}")</span>
+                {t('sell.rollLeft')}: <b>{fmt(roll.remainingTenths)}</b>
               </p>
             )}
           </div>
@@ -114,7 +101,7 @@ export function LengthEntry({
           <div className="flex flex-wrap gap-2">
             {p.quickCuts!.map((c, i) => (
               <Btn key={i} variant="plain" className="min-w-28 text-lg" onClick={() => setEntered(c)}>
-                {formatEntered(c, settings.units, lang)}
+                {quickCutName(c, settings.units, lang)}
               </Btn>
             ))}
           </div>
@@ -123,16 +110,6 @@ export function LengthEntry({
         <LengthBuilder value={entered} onChange={setEntered} units={settings.units} />
 
         <div className="flex gap-2">
-          <input
-            className="w-36 min-w-0 rounded-lg border border-slate-300 px-3 text-lg shadow-sm outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-200"
-            inputMode="decimal"
-            placeholder={t('sell.inchesKeypad')}
-            value={inches}
-            onChange={(e) => setInches(e.target.value)}
-          />
-          <Btn variant="plain" className="whitespace-nowrap px-3" onClick={addInches}>
-            + {t('unit.inches')}
-          </Btn>
           <Btn variant="plain" className="ml-auto whitespace-nowrap px-3" disabled={!entered.length} onClick={() => setEntered([])}>
             {t('sell.clearLength')}
           </Btn>

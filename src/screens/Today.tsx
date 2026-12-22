@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { dateKey, dayBounds } from '../core/fy'
-import { formatInches, formatLargestFirst } from '../core/length'
+import { formatLargestFirst } from '../core/length'
 import { formatKs } from '../core/money'
 import { changePct, summarize } from '../core/summary'
 import { audit } from '../db/audit'
@@ -111,7 +111,7 @@ export function Today() {
                     t('today.pieces', { count: i.qty })
                   ) : (
                     <>
-                      {formatLargestFirst(i.tenths, settings.units, lang)} <span className="text-sm text-slate-500">({formatInches(i.tenths)}")</span>
+                      {formatLargestFirst(i.tenths, settings.units, lang)}
                     </>
                   )}
                 </span>

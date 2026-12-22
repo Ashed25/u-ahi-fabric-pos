@@ -62,7 +62,8 @@ export async function completeSale(cart: CartLine[], payments: PaymentInput[], {
 
     await db.sales.add(sale)
     const ctRateBp = ct.registered ? ct.rateBp : 0
-    for (const l of lines) {
+    // A fabric line "× 3" is saved as 3 cuts, so rolls, returns and reports see each cut.
+    for (const l of lines.flatMap((x) => (x.kind === 'length' && (x.qty ?? 1) > 1 ? Array.from({ length: x.qty! }, () => ({ ...x, qty: 1 })) : [x]))) {
       const row: SaleLine =
         l.kind === 'piece'
           ? { saleId: sale.id, productId: l.productId, variantId: l.variantId, kind: 'piece', qty: l.qty, nameMy: l.nameMy, sub: l.sub || undefined, unitPriceKs: l.unitPriceKs, ctRateBp, lineTotalKs: l.unitPriceKs * l.qty }

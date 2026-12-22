@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
 import { dateKey, timeText } from '../../core/fy'
-import { formatInches, formatLargestFirst } from '../../core/length'
+import { formatLargestFirst } from '../../core/length'
 import { formatKs } from '../../core/money'
 import { fabricLeft, isLow } from '../../core/stock'
 import { type Roll, type Variant, db } from '../../db/schema'
@@ -61,7 +61,6 @@ export function StockProduct({ id }: { id: number }) {
             <div className={`text-3xl font-bold ${isLow(left, p.lowStock) ? 'text-red-700' : ''}`}>
               {p.kind === 'piece' ? t('stock.pieces', { count: left }) : fmt(left)}
             </div>
-            {p.kind === 'length' && <div className="text-lg text-slate-600">({formatInches(left)}")</div>}
             {isLow(left, p.lowStock) && <div className="text-xl font-bold text-red-700">⚠ {t('stock.low')}</div>}
           </div>
         </div>
@@ -137,7 +136,7 @@ function RollCard({ r, settings, counting, onSet, onRemnant }: { r: Roll; settin
         </span>
       </div>
       <div className="text-3xl font-bold">
-        {fmt(r.remainingTenths)} <span className="text-lg font-normal text-slate-600">({formatInches(r.remainingTenths)}")</span>
+        {fmt(r.remainingTenths)}
       </div>
       {r.status === 'remnant' && (
         <div className="text-xl text-amber-800">{r.remnantPct ? t('stock.remnantPct', { pct: r.remnantPct }) : t('stock.remnantWhole', { price: formatKs(r.remnantPriceKs ?? 0) })}</div>

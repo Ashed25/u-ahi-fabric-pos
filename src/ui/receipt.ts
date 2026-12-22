@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import { dateKey, timeText } from '../core/fy'
-import { formatEntered, formatInches } from '../core/length'
+import { formatEntered } from '../core/length'
 import { formatKs } from '../core/money'
 import type { Payment, Sale, SaleLine } from '../db/schema'
 import type { Settings } from '../db/settings'
@@ -24,7 +24,7 @@ export function receiptRows(t: TFunction, lang: string, s: Settings, d: { sale: 
     if (l.kind === 'length') {
       rows.push({ left: l.nameMy, right: ks(l.lineTotalKs), bold: true })
       const remnant = (l.wholeRemnant ? ` ✂ ${t('stock.remnant')}` : l.remnantPct ? ` ✂ −${l.remnantPct}%` : '') + (l.wholesale ? ` · ${t('wholesale.tag')}` : '') + (l.reseller ? ` · ${t('reseller.tag')}` : '')
-      rows.push({ left: `  ${formatEntered(l.entered ?? [], s.units, lang as 'my' | 'en')} (${formatInches(l.lengthTenths ?? 0)}") @ ${ks(l.unitPriceKs)}/${unitName(s.units, l.pricingUnit ?? 'gaik', lang)}${remnant}`, small: true })
+      rows.push({ left: `  ${formatEntered(l.entered ?? [], s.units, lang as 'my' | 'en')} @ ${ks(l.unitPriceKs)}/${unitName(s.units, l.pricingUnit ?? 'gaik', lang)}${remnant}`, small: true })
     } else {
       rows.push({ left: l.nameMy, right: ks(l.lineTotalKs), bold: true })
       const detail = [l.sub, (l.qty ?? 1) > 1 ? `${l.qty} × ${ks(l.unitPriceKs)}` : '', l.wholesale ? t('wholesale.tag') : '', l.reseller ? t('reseller.tag') : ''].filter(Boolean).join(' · ')

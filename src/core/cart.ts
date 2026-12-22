@@ -29,7 +29,8 @@ export interface LengthLine {
   unitPriceKs: number // price per pricing unit
   pricingUnit: string
   unitTenths: number
-  lineTotalKs: number // already rounded per line
+  lineTotalKs: number // one cut, already rounded
+  qty?: number // identical cuts on one line (missing = 1)
   rollId?: number // roll the seller cut from (default: the open roll)
   remnantPct?: number // remnant sold at % off
   wholeRemnant?: boolean // remnant sold whole at its fixed price
@@ -42,7 +43,7 @@ export interface LengthLine {
 
 export type CartLine = PieceLine | LengthLine
 
-export const lineTotal = (l: CartLine) => (l.kind === 'piece' ? l.unitPriceKs * l.qty : l.lineTotalKs)
+export const lineTotal = (l: CartLine) => (l.kind === 'piece' ? l.unitPriceKs * l.qty : l.lineTotalKs * (l.qty ?? 1))
 
 let n = 0
 export const newKey = () => `${Date.now().toString(36)}-${(n++).toString(36)}`
@@ -67,7 +68,7 @@ export function applyWholesale(lines: CartLine[], step: number, mode: RoundMode,
   const asReseller = (l: CartLine) => reseller && !!l.resellerKs && !remnant(l)
   const eligible = (l: CartLine) => !!l.wholesaleKs && !!l.wholesaleMin && !remnant(l) && !asReseller(l)
   const amount = new Map<number, number>()
-  for (const l of lines.filter(eligible)) amount.set(l.productId, (amount.get(l.productId) ?? 0) + (l.kind === 'piece' ? l.qty : l.lengthTenths))
+  for (const l of lines.filter(eligible)) amount.set(l.productId, (amount.get(l.productId) ?? 0) + (l.kind === 'piece' ? l.qty : l.lengthTenths * (l.qty ?? 1)))
   const at = (l: CartLine, unitPriceKs: number, flag: 'wholesale' | 'reseller'): CartLine =>
     l.kind === 'piece'
       ? { ...l, unitPriceKs, [flag]: true }
@@ -79,16 +80,16 @@ export function applyWholesale(lines: CartLine[], step: number, mode: RoundMode,
   })
 }
 
-/** "Remove last item": one piece off the last line, or the whole last fabric cut. */
+/** "Remove last item": one piece or cut off the last line. */
 export function removeLast(lines: CartLine[]): CartLine[] {
   const last = lines.at(-1)
   if (!last) return lines
-  if (last.kind === 'piece' && last.qty > 1) return [...lines.slice(0, -1), { ...last, qty: last.qty - 1 }]
+  if ((last.qty ?? 1) > 1) return [...lines.slice(0, -1), { ...last, qty: last.qty! - 1 }]
   return lines.slice(0, -1)
 }
 
 export function setQty(lines: CartLine[], key: string, qty: number): CartLine[] {
-  return qty <= 0 ? lines.filter((l) => l.key !== key) : lines.map((l) => (l.key === key && l.kind === 'piece' ? { ...l, qty } : l))
+  return qty <= 0 ? lines.filter((l) => l.key !== key) : lines.map((l) => (l.key === key ? { ...l, qty } : l))
 }
 
 export interface Totals {

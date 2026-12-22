@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useTranslation } from 'react-i18next'
-import { formatEntered, formatInches } from '../core/length'
+import { formatEntered } from '../core/length'
 import { formatKs } from '../core/money'
 import { roundFraction } from '../core/pricing'
 import { createReturn, type ReturnItem, returnedSoFar } from '../db/returns'
@@ -105,7 +105,7 @@ export function Return({ saleId }: { saleId: string }) {
               <li key={l.id} className="py-3">
                 <span className="block text-xl font-bold">{l.nameMy}</span>
                 <span className="block text-lg text-slate-600">
-                  {formatEntered(l.entered ?? [], settings.units, lang)} ({formatInches(l.lengthTenths ?? 0)}") · {formatKs(l.lineTotalKs)}
+                  {formatEntered(l.entered ?? [], settings.units, lang)} · {formatKs(l.lineTotalKs)}
                 </span>
                 {prev?.fabric ? (
                   <span className="text-lg text-slate-600">{t('return.fabricAlready')}</span>

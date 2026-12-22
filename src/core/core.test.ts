@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_UNITS as U, unitByCode } from './units'
-import { addUnit, type EnteredLength, formatEntered, formatInches, formatLargestFirst, toTenths } from './length'
+import { addUnit, type EnteredLength, formatEntered, formatInches, formatLargestFirst, quickCutName, toTenths } from './length'
+import { DEFAULT_QUICK_CUTS } from '../db/products'
 import { discountedLinePrice, fabricLinePrice } from './pricing'
 import { amountDue, changeDue, formatKs } from './money'
 import { applyCt, ctFromExclusive, ctFromInclusive } from './tax'
@@ -12,6 +13,7 @@ const L = (...parts: [string, number][]): EnteredLength => parts.map(([unit, cou
 const price = (unitPrice: number, unit: string, len: EnteredLength) =>
   fabricLinePrice(unitPrice, toTenths(len, U), unitByCode(U, unit).tenths)
 
+// 1 မိုက် = ⅛ ကိုက် (owner, 2026-12-22): 3 မိုက် = 0.375, 1 ထွာ = 0.25, 1 တောင် = 0.5, 7 မိုက် = 0.875 ကိုက်.
 describe('fabric pricing (owner-supplied cases)', () => {
   it.each<[EnteredLength, number]>([
     [L(['halfinch', 1]), 100],
@@ -24,15 +26,17 @@ describe('fabric pricing (owner-supplied cases)', () => {
     [L(['gaik', 3], ['inch', 5]), 25100],
     [L(['gaik', 2], ['htwa', 1], ['maik', 1]), 19000],
     [L(['taung', 3]), 12000],
-    [L(['taung', 1], ['maik', 2]), 5950],
-    [L(['maik', 2]), 1950],
+    [L(['taung', 1], ['maik', 2]), 6000],
+    [L(['maik', 2]), 2000],
+    [L(['maik', 3]), 3000],
+    [L(['maik', 7]), 7000],
   ])('8,000/ကိုက်: %j -> %i', (len, want) => expect(price(8000, 'gaik', len)).toBe(want))
 
   it.each<[EnteredLength, number]>([
-    [L(['maik', 1]), 650],
+    [L(['maik', 1]), 700], // 687.5
     [L(['htwa', 1]), 1400], // exact half (1,375) rounds up
     [L(['gaik', 1], ['htwa', 1]), 6900], // exact half (6,875) rounds up
-    [L(['gaik', 2], ['maik', 1]), 11650],
+    [L(['gaik', 2], ['maik', 1]), 11700], // 11,687.5
     [L(['gaik', 3], ['inch', 5]), 17250],
   ])('5,500/ကိုက်: %j -> %i', (len, want) => expect(price(5500, 'gaik', len)).toBe(want))
 
@@ -42,10 +46,10 @@ describe('fabric pricing (owner-supplied cases)', () => {
   ])('4,000/တောင်: %j -> %i', (len, want) => expect(price(4000, 'taung', len)).toBe(want))
 
   it('entered lengths have the stated inch totals', () => {
-    expect(formatInches(toTenths(L(['gaik', 2], ['htwa', 1], ['maik', 1]), U))).toBe('85.4')
+    expect(formatInches(toTenths(L(['gaik', 2], ['htwa', 1], ['maik', 1]), U))).toBe('85.5')
     expect(formatInches(toTenths(L(['taung', 3]), U))).toBe('54')
-    expect(formatInches(toTenths(L(['taung', 1], ['maik', 2]), U))).toBe('26.8')
-    expect(formatInches(toTenths(L(['maik', 2]), U))).toBe('8.8')
+    expect(formatInches(toTenths(L(['taung', 1], ['maik', 2]), U))).toBe('27')
+    expect(formatInches(toTenths(L(['maik', 2]), U))).toBe('9')
   })
 
   it('remnant % off is exact, then rounded per line', () => {
@@ -68,16 +72,38 @@ describe('fabric pricing (owner-supplied cases)', () => {
 describe('length display', () => {
   it('largest units first where there is no entered form', () => {
     expect(formatLargestFirst(540, U)).toBe('1 ကိုက် 1 တောင်')
-    expect(formatLargestFirst(764, U)).toBe('2 ကိုက် 1 မိုက်')
+    expect(formatLargestFirst(765, U)).toBe('2 ကိုက် 1 မိုက်')
     expect(formatLargestFirst(450, U)).toBe('1 ကိုက် 1 ထွာ')
     expect(formatLargestFirst(0, U)).toBe('0')
     expect(formatLargestFirst(2, U)).toBe('0') // under half an inch: only shown in the inches line
   })
 
-  it('shows the length exactly as entered', () => {
-    expect(formatEntered(L(['taung', 3]), U)).toBe('3 တောင်')
-    expect(formatEntered(L(['gaik', 2], ['htwa', 1], ['maik', 1]), U)).toBe('2 ကိုက် 1 ထွာ 1 မိုက်')
-    expect(formatEntered(L(['taung', 1], ['maik', 2]), U)).toBe('1 တောင် 2 မိုက်')
+  it('says a length the market way, largest units first', () => {
+    expect(formatEntered(L(['maik', 2]), U)).toBe('1 ထွာ')
+    expect(formatEntered(L(['htwa', 2]), U)).toBe('1 တောင်')
+    expect(formatEntered(L(['taung', 2]), U)).toBe('1 ကိုက်')
+    expect(formatEntered(L(['maik', 8]), U)).toBe('1 ကိုက်')
+    expect(formatEntered(L(['taung', 3]), U)).toBe('1 ကိုက် 1 တောင်')
+    expect(formatEntered(L(['maik', 3]), U)).toBe('တတောင်မိုက်လျော့')
+    expect(formatEntered(L(['gaik', 1], ['maik', 3]), U)).toBe('1 ကိုက် တတောင်မိုက်လျော့')
+    expect(formatEntered(L(['maik', 3]), U, 'en')).toBe('1 taung less 1 maik')
+    expect(formatEntered(L(['gaik', 2], ['htwa', 1], ['maik', 1]), U)).toBe('2 ကိုက် တတောင်မိုက်လျော့')
+    expect(formatEntered(L(['maik', 7]), U)).toBe('တကိုက်မိုက်လျော့')
+    expect(formatEntered(L(['taung', 1], ['htwa', 1], ['maik', 1]), U)).toBe('တကိုက်မိုက်လျော့')
+    expect(formatEntered(L(['gaik', 1], ['maik', 7]), U)).toBe('2 ကိုက်မိုက်လျော့')
+    expect(formatEntered(L(['gaik', 1], ['maik', 7]), U, 'en')).toBe('2 yd less 1 maik')
+    expect(formatEntered(L(['taung', 1], ['maik', 7]), U)).toBe('1 ကိုက် တတောင်မိုက်လျော့')
+    expect(formatEntered(L(['gaik', 1], ['inch', 5]), U)).toBe('1 ကိုက် 5 လက်မ') // old cuts with inches: as entered
+  })
+
+  it('quick-cut buttons say the shop cuts in တောင်', () => {
+    expect(DEFAULT_QUICK_CUTS.map((c) => quickCutName(c, U))).toEqual([
+      '2တောင့်ထွာ', '3တောင် မိုက်လျော့', '3တောင်', '3တောင့် 1မိုက်', '3တောင့်ထွာ', '2ကိုက်မိုက်လျော့', '4တောင့်1မိုက်', '4တောင့်ထွာ',
+    ])
+    expect(quickCutName(L(['taung', 3]), U, 'en')).toBe('1 yd 1 taung')
+    expect(quickCutName(L(['gaik', 1]), U)).toBe('1 ကိုက်') // a cut the owner added by hand
+    expect(formatLargestFirst(315, U)).toBe('တကိုက်မိုက်လျော့') // roll stock too
+    expect(toTenths(L(['gaik', 1], ['maik', 7]), U)).toBe(2 * 360 - 45)
   })
 
   it('+/- buttons keep order and drop zero counts', () => {
