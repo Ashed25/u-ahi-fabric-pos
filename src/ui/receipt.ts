@@ -8,6 +8,8 @@ import { methodName, unitName } from './format'
 
 export type Row = { left: string; right?: string; bold?: boolean; size?: number; center?: boolean; small?: boolean; rule?: boolean }
 
+const sameCut = (a: SaleLine, b: SaleLine) => b.kind === 'length' && JSON.stringify({ ...a, id: 0 }) === JSON.stringify({ ...b, id: 0 })
+
 /** Builds the receipt rows (text only) — the same rows are drawn to an image for sharing. */
 export function receiptRows(t: TFunction, lang: string, s: Settings, d: { sale: Sale; lines: SaleLine[]; payments: Payment[] }, copy: boolean): Row[] {
   const rows: Row[] = []
@@ -20,11 +22,15 @@ export function receiptRows(t: TFunction, lang: string, s: Settings, d: { sale: 
   rows.push({ left: '', rule: true })
   rows.push({ left: `${t('receipt.no')} ${d.sale.id}`, right: `${dateKey(d.sale.at)} ${timeText(d.sale.at)}` })
   rows.push({ left: '', rule: true })
-  for (const l of d.lines) {
+  for (let i = 0; i < d.lines.length; i++) {
+    const l = d.lines[i]
     if (l.kind === 'length') {
-      rows.push({ left: l.nameMy, right: ks(l.lineTotalKs), bold: true })
+      // A cart line "× 3" is saved as 3 identical cuts (sales.ts); print them as one row again.
+      let n = 1
+      while (i + 1 < d.lines.length && sameCut(l, d.lines[i + 1])) (n++, i++)
+      rows.push({ left: l.nameMy, right: ks(l.lineTotalKs * n), bold: true })
       const remnant = (l.wholeRemnant ? ` ✂ ${t('stock.remnant')}` : l.remnantPct ? ` ✂ −${l.remnantPct}%` : '') + (l.wholesale ? ` · ${t('wholesale.tag')}` : '') + (l.reseller ? ` · ${t('reseller.tag')}` : '')
-      rows.push({ left: `  ${formatEntered(l.entered ?? [], s.units, lang as 'my' | 'en')} @ ${ks(l.unitPriceKs)}/${unitName(s.units, l.pricingUnit ?? 'gaik', lang)}${remnant}`, small: true })
+      rows.push({ left: `  ${formatEntered(l.entered ?? [], s.units, lang as 'my' | 'en')}${n > 1 ? ` × ${n}` : ''} @ ${ks(l.unitPriceKs)}/${unitName(s.units, l.pricingUnit ?? 'gaik', lang)}${remnant}`, small: true })
     } else {
       rows.push({ left: l.nameMy, right: ks(l.lineTotalKs), bold: true })
       const detail = [l.sub, (l.qty ?? 1) > 1 ? `${l.qty} × ${ks(l.unitPriceKs)}` : '', l.wholesale ? t('wholesale.tag') : '', l.reseller ? t('reseller.tag') : ''].filter(Boolean).join(' · ')
