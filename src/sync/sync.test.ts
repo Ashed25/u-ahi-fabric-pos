@@ -10,7 +10,7 @@ const mem = new Map<string, string>()
 }
 
 import { addPiece } from '../core/cart'
-import { removeBarcode, saveProduct } from '../db/products'
+import { removeBarcode, replaceQuickCutsOnce, saveProduct } from '../db/products'
 import { completeSale } from '../db/sales'
 import { db } from '../db/schema'
 import { getSetting, setSetting } from '../db/settings'
@@ -95,6 +95,16 @@ describe('cloud sync', () => {
     const [v] = await db.variants.toArray()
     await expect(completeSale(addPiece([], { productId: 1, variantId: v.id!, nameMy: 'ရှပ်', sub: 'M', unitPriceKs: 15000 }), [{ method: 'cash', amountKs: 15000 }])).rejects.toThrow(/does not sell/)
     await setSetting('lang', 'en') // local preferences are fine
+  })
+
+  it('the one-time quick-cut change uploads nothing from a laptop', async () => {
+    await saveProduct({ kind: 'length', nameMy: 'ပိတ်', nameEn: '', active: true, priceKs: 3000, updatedAt: 0, quickCuts: [] } as never, [])
+    await setSetting('deviceRole', 'viewer')
+    mem.clear() // an empty queue, as after a sync
+    await replaceQuickCutsOnce()
+    expect(queueSize()).toBe(0)
+    expect((await db.products.get(1))?.quickCuts).toEqual([])
+    expect(localStorage.getItem('u-ahi-quick-cuts-2026-12-22')).toBe('1')
   })
 
   it('a laptop adds and edits products: new ids and barcodes never clash with the tablet, and they reach the cloud', async () => {

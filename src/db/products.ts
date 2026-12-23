@@ -289,6 +289,8 @@ export const DEFAULT_QUICK_CUTS = [
 export async function replaceQuickCutsOnce() {
   const KEY = 'u-ahi-quick-cuts-2026-12-22'
   if (localStorage.getItem(KEY)) return
-  await db.products.where('kind').equals('length').modify({ quickCuts: DEFAULT_QUICK_CUTS, updatedAt: Date.now() })
+  // A laptop/phone gets the tablet's changed fabrics by download: rewriting its own (maybe old) copy would upload that over them.
+  if ((await getSetting('deviceRole')) !== 'viewer')
+    await db.products.where('kind').equals('length').modify({ quickCuts: DEFAULT_QUICK_CUTS, updatedAt: Date.now() })
   localStorage.setItem(KEY, '1')
 }
